@@ -3,13 +3,13 @@ import { calcDaysFromNow, parseSoatDon } from '../utils/soatDonParser';
 import * as XLSX from 'xlsx';
 import { MultiSelect } from '../components/MultiSelect';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
+import { SortArrowsSvg } from '../components/Icons';
 import { clearRuns, deleteRun, getRun, listRuns, nextSixAM, purgeExpired, saveRun } from '../utils/soatHistory';
 
 // ─── helpers ───────────────────────────────────────────────────────────────
 const SortIcon = ({ field, cur, dir }) => (
   <span className="sd-sort" aria-hidden="true">
-    <i className={field === cur && dir === 'asc' ? 'on' : ''}>▲</i>
-    <i className={field === cur && dir === 'desc' ? 'on' : ''}>▼</i>
+    <SortArrowsSvg activeDir={field === cur ? dir : null} />
   </span>
 );
 

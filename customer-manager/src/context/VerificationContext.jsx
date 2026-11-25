@@ -10,11 +10,13 @@ export function VerificationProvider({ children }) {
   );
   const [authLoading, setAuthLoading] = useState(true);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [vaultUnlocking, setVaultUnlocking] = useState(false);
   const pendingRef = useRef(null);
 
   const isVerified = !!user;
 
   // Khôi phục phiên đăng nhập từ HttpOnly refreshToken cookie (không lưu localStorage)
+  // Không kích hoạt hiệu ứng vặn két khi F5 / khôi phục phiên tự động
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -55,13 +57,21 @@ export function VerificationProvider({ children }) {
     const data = await api.loginWithGoogle(payload);
     setUser(data.user || null);
     setShowVerifyModal(false);
+    if (data?.user) {
+      setVaultUnlocking(true);
+    }
     const action = pendingRef.current;
     pendingRef.current = null;
     if (action) action();
     return data;
   }, []);
 
+  const finishVaultUnlock = useCallback(() => {
+    setVaultUnlocking(false);
+  }, []);
+
   const clearVerification = useCallback(async () => {
+    setVaultUnlocking(false);
     clearAccessToken();
     setUser(null);
     await api.logout();
@@ -90,6 +100,8 @@ export function VerificationProvider({ children }) {
     isVerified,
     authLoading,
     showVerifyModal,
+    vaultUnlocking,
+    finishVaultUnlock,
     loginWithGoogle,
     verify: loginWithGoogle,
     requireVerification,

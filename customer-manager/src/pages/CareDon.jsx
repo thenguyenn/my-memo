@@ -13,6 +13,7 @@ import { lookupCare, saveCare } from '../services/careService';
 import { useVerification } from '../context/VerificationContext';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
 import { MultiSelect } from '../components/MultiSelect';
+import { SortArrowsSvg } from '../components/Icons';
 
 // ─── Hằng số ───────────────────────────────────────────────────────────────
 const CARE_STATUS = {
@@ -40,8 +41,7 @@ const PAGE_SIZE = 50;
 // ─── Biểu tượng sắp xếp ───────────────────────────────────────────────────
 const SortIcon = ({ field, cur, dir }) => (
   <span className="sd-sort" aria-hidden="true">
-    <i className={field === cur && dir === 'asc' ? 'on' : ''}>▲</i>
-    <i className={field === cur && dir === 'desc' ? 'on' : ''}>▼</i>
+    <SortArrowsSvg activeDir={field === cur ? dir : null} />
   </span>
 );
 

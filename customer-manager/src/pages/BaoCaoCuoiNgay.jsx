@@ -8,6 +8,7 @@ import {
 } from '../utils/baoCaoParser';
 import { baoCaoHistory, nextSixAM } from '../utils/careStore';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
+import { SortArrowsSvg } from '../components/Icons';
 
 const fmtPct = (v) => {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
@@ -29,8 +30,7 @@ const fmtDiffPct = (v) => {
 // ─── Biểu tượng sắp xếp ───────────────────────────────────────────────────
 const SortIcon = ({ field, cur, dir }) => (
   <span className="sd-sort" aria-hidden="true">
-    <i className={field === cur && dir === 'asc' ? 'on' : ''}>▲</i>
-    <i className={field === cur && dir === 'desc' ? 'on' : ''}>▼</i>
+    <SortArrowsSvg activeDir={field === cur ? dir : null} />
   </span>
 );
 

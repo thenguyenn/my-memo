@@ -2,46 +2,58 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { VerificationProvider, useVerification } from './context/VerificationContext';
 import { Layout } from './components/Layout';
+import { VaultLoginScreen } from './components/VaultLoginScreen';
+import { VaultUnlockOverlay } from './components/VaultUnlockOverlay';
+import { LoadingSpinner } from './components/LoadingSpinner';
 import { CustomerList } from './pages/CustomerList';
 import { SoatDon } from './pages/SoatDon';
 import { BaoCaoCuoiNgay } from './pages/BaoCaoCuoiNgay';
 import { CareDon } from './pages/CareDon';
 import { Chay24h } from './pages/Chay24h';
 import { UserManagement } from './pages/UserManagement';
+import { LockIcon } from './components/Icons';
 
-function RequireVerified({ children }) {
-  const { isVerified, authLoading, requireVerification } = useVerification();
-  if (authLoading) return null;
-  if (isVerified) return children;
+function AuthLoadingShell() {
   return (
     <main className="app-shell">
-      <section className="panel gate">
-        <h2>Cần đăng nhập để sử dụng chức năng này</h2>
-        <p className="muted">Vui lòng đăng nhập bằng tài khoản Google để truy cập toàn bộ chức năng.</p>
-        <button className="primary" onClick={() => requireVerification(() => {})}>Đăng nhập bằng Google</button>
-      </section>
+      <div className="auth-loading-shell">
+        <LoadingSpinner size="md" text="Đang kiểm tra phiên đăng nhập…" />
+      </div>
     </main>
   );
 }
 
+function RequireVerified({ children }) {
+  const { isVerified, authLoading } = useVerification();
+  if (authLoading) return <AuthLoadingShell />;
+  if (isVerified) return children;
+  return (
+    <VaultLoginScreen
+      title="Mở khóa không gian vận hành"
+      description="Đăng nhập bằng tài khoản Google đã được cấp quyền để truy cập Soát hàng, Care đơn, Chạy 24h và Báo cáo cuối ngày."
+    />
+  );
+}
+
 function RequireOwner({ children }) {
-  const { user, isVerified, authLoading, requireVerification } = useVerification();
-  if (authLoading) return null;
+  const { user, isVerified, authLoading } = useVerification();
+  if (authLoading) return <AuthLoadingShell />;
   if (!isVerified) {
     return (
-      <main className="app-shell">
-        <section className="panel gate">
-          <h2>Cần đăng nhập tài khoản Chủ trang web</h2>
-          <p className="muted">Chỉ chủ trang web (nguyenbathe2711@gmail.com) mới có quyền quản lý người dùng.</p>
-          <button className="primary" onClick={() => requireVerification(() => {})}>Đăng nhập bằng Google</button>
-        </section>
-      </main>
+      <VaultLoginScreen
+        ownerOnly
+        title="Xác thực Chủ trang web"
+        description="Chỉ tài khoản Chủ trang web (nguyenbathe2711@gmail.com) mới có quyền quản lý danh sách truy cập."
+      />
     );
   }
   if (!user?.isOwner) {
     return (
       <main className="app-shell">
-        <section className="panel gate">
+        <section className="panel gate gate--denied">
+          <div className="gate-icon">
+            <LockIcon size={22} />
+          </div>
           <h2>Không có quyền truy cập</h2>
           <p className="muted">Trang này chỉ dành cho chủ trang web (nguyenbathe2711@gmail.com).</p>
         </section>
@@ -67,6 +79,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        <VaultUnlockOverlay />
       </VerificationProvider>
     </BrowserRouter>
   );

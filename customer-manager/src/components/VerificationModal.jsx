@@ -1,29 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useVerification } from '../context/VerificationContext';
-
-const GSI_SRC = 'https://accounts.google.com/gsi/client';
-
-function loadGoogleScript() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts) {
-      resolve(window.google);
-      return;
-    }
-    const existing = document.querySelector(`script[src="${GSI_SRC}"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.google));
-      existing.addEventListener('error', () => reject(new Error('Không tải được thư viện Google Sign-In.')));
-      return;
-    }
-    const s = document.createElement('script');
-    s.src = GSI_SRC;
-    s.async = true;
-    s.defer = true;
-    s.onload = () => resolve(window.google);
-    s.onerror = () => reject(new Error('Không tải được thư viện Google Sign-In.'));
-    document.head.appendChild(s);
-  });
-}
+import { loadGoogleScript } from './VaultLoginScreen';
+import { VaultDialSvg } from './VaultUnlockOverlay';
+import { CloseIcon, GoogleLogoIcon } from './Icons';
 
 export function VerificationModal({ isOpen, onCancel }) {
   const { loginWithGoogle, googleClientId } = useVerification();
@@ -41,7 +20,7 @@ export function VerificationModal({ isOpen, onCancel }) {
 
   useEffect(() => {
     if (!isOpen) {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
       return undefined;
     }
     setError('');
@@ -98,7 +77,7 @@ export function VerificationModal({ isOpen, onCancel }) {
 
     return () => {
       cancelled = true;
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
       document.removeEventListener('keydown', onKey);
     };
   }, [isOpen, clientId, loginWithGoogle, onCancel]);
@@ -118,39 +97,48 @@ export function VerificationModal({ isOpen, onCancel }) {
   };
 
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
-      <div className="verification-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-overlay dialog-overlay--vault" onClick={onCancel} role="dialog" aria-modal="true" aria-labelledby="vault-modal-title">
+      <div className="verification-modal verification-modal--vault" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className="vault-modal-close"
+          onClick={onCancel}
+          disabled={busy}
+          aria-label="Đóng hộp thoại đăng nhập"
+        >
+          <CloseIcon size={18} />
+        </button>
+
         <div className="verification-content">
-          <h2 className="verification-title">Đăng nhập bằng Google</h2>
-          <div className="google-auth-box">
-            {!clientId && (
-              <div className="notice error" style={{ marginBottom: 12 }}>
-                Cần cấu hình biến môi trường <strong>VITE_GOOGLE_CLIENT_ID</strong> và <strong>GOOGLE_CLIENT_ID</strong> để kích hoạt đăng nhập Google.
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="primary google-login-btn"
-              onClick={handlePopupLogin}
-              disabled={busy}
-            >
-              {busy ? 'Đang xác thực…' : 'Đăng nhập với tài khoản Google'}
-            </button>
+          <div className="vault-modal-dial">
+            <VaultDialSvg className="vault-dial-svg--modal" />
           </div>
+          <h2 id="vault-modal-title" className="verification-title">Đăng nhập</h2>
+          <p className="verification-subtitle">
+            Xác thực tài khoản Google nội bộ để mở khóa toàn bộ công cụ vận hành bưu cục.
+          </p>
 
-          {error && <span className="verification-error" style={{ marginBottom: 12 }}>{error}</span>}
+          {!clientId && (
+            <div className="vault-alert" role="alert">
+              Cần cấu hình biến môi trường <strong>VITE_GOOGLE_CLIENT_ID</strong> và <strong>GOOGLE_CLIENT_ID</strong> để kích hoạt đăng nhập Google.
+            </div>
+          )}
 
-          <div className="verification-actions" style={{ marginTop: 16 }}>
-            <button
-              type="button"
-              className="verification-btn verification-btn-cancel"
-              onClick={onCancel}
-              disabled={busy}
-            >
-              Đóng
-            </button>
-          </div>
+          {error && (
+            <div className="vault-alert" role="alert">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="vault-google-btn"
+            onClick={handlePopupLogin}
+            disabled={busy}
+          >
+            <GoogleLogoIcon size={18} />
+            <span>{busy ? 'Đang xác thực…' : 'Đăng nhập với Google'}</span>
+          </button>
         </div>
       </div>
     </div>

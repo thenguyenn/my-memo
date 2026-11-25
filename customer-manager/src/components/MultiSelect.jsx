@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDownIcon } from './Icons';
 
 const norm = (s) =>
   String(s ?? '').replace(/đ/gi, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -59,13 +60,19 @@ export function MultiSelect({ options = [], value = [], onChange, placeholder = 
 
   return (
     <div className="ms-wrap" ref={ref}>
-      <button type="button" className={`ms-btn${safeValue.length ? ' ms-btn--on' : ''}${open ? ' ms-btn--open' : ''}`} onClick={toggleOpen}>
+      <button
+        type="button"
+        className={`ms-btn${safeValue.length ? ' ms-btn--on' : ''}${open ? ' ms-btn--open' : ''}`}
+        onClick={toggleOpen}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
         <span className="ms-btn-text">{text}</span>
-        <span className="ms-caret">⌄</span>
+        <ChevronDownIcon size={15} className={`ms-caret-svg${open ? ' is-open' : ''}`} />
       </button>
 
       {open && (
-        <div className="ms-pop">
+        <div className="ms-pop" role="listbox">
           <input
             className="ms-search"
             autoFocus
