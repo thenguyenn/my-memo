@@ -1,14 +1,11 @@
-import { createTokens, send, setRefreshCookie } from '../../lib/api-core.js';
-import { loadUsersWithLock } from '../users/index.js';
-
-const checkIsOwner = (email) =>
-  String(email || '').trim().toLowerCase() === 'nguyenbathe2711@gmail.com';
+import { send } from '../../lib/api-core.js';
+import { issueAndSendOtp, resolveAllowedUser } from '../../lib/otp-mailer.js';
 
 /**
  * POST /api/auth/google
  * Body: { credential?: string, googleAccessToken?: string, userInfo?: object }
- * Xác thực tài khoản Google, kiểm tra email trong danh sách được cấp quyền (và chưa bị khóa),
- * cấp accessToken (1 ngày, lưu RAM) và refreshToken (1 tuần, lưu HttpOnly cookie).
+ * Bước 1: Xác thực tài khoản Google và kiểm tra email trong danh sách được cấp quyền (và chưa bị khóa).
+ * Bước 2: Gửi mã OTP 6 chữ số về đúng Gmail vừa đăng nhập qua SMTP để mở khóa 2 lớp.
  */
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -64,32 +61,15 @@ export default async function handler(req, res) {
       return send(res, 400, { error: 'Thiếu thông tin xác thực từ Google.' });
     }
 
-    const cleanEmail = String(googleUser.email || '').trim().toLowerCase();
-    if (!checkIsOwner(cleanEmail)) {
-      const list = await loadUsersWithLock();
-      const found = list.find((u) => u.email.toLowerCase() === cleanEmail);
-      if (!found) {
-        return send(res, 403, {
-          error: `Tài khoản ${googleUser.email} chưa được cấp quyền truy cập. Vui lòng liên hệ chủ trang web (nguyenbathe2711@gmail.com).`,
-        });
-      }
-      if (found.locked) {
-        return send(res, 403, {
-          error: `Tài khoản ${googleUser.email} đã bị khóa quyền truy cập. Vui lòng liên hệ chủ trang web (nguyenbathe2711@gmail.com).`,
-        });
-      }
+    const check = await resolveAllowedUser(googleUser.email, googleUser);
+    if (!check.allowed) {
+      return send(res, check.status || 403, { error: check.error });
     }
 
-    const { accessToken, refreshToken, user, expiresIn } = createTokens(googleUser);
-    setRefreshCookie(res, refreshToken);
-
-    return send(res, 200, {
-      accessToken,
-      expiresIn,
-      user,
-    });
+    const otpChallenge = await issueAndSendOtp(check.user);
+    return send(res, 200, otpChallenge);
   } catch (error) {
     console.error('auth/google error:', error.message);
-    return send(res, 500, { error: 'Không thể đăng nhập bằng Google. Vui lòng thử lại.' });
+    return send(res, 500, { error: error.message || 'Không thể đăng nhập bằng Google. Vui lòng thử lại.' });
   }
 }

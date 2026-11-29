@@ -74,6 +74,37 @@ export const api = {
     return data;
   },
 
+  async sendEmailOtp(email) {
+    const res = await fetch('/api/auth/otp', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'send', email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Không gửi được mã xác thực về email.');
+    }
+    return data;
+  },
+
+  async verifyEmailOtp({ email, code, challengeToken }) {
+    const res = await fetch('/api/auth/otp', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', email, code, challengeToken }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Xác thực mã OTP thất bại.');
+    }
+    if (data.accessToken) {
+      setAccessToken(data.accessToken);
+    }
+    return data;
+  },
+
   async logout() {
     clearAccessToken();
     try {

@@ -3,13 +3,20 @@ import { parseFile } from '../utils/fileParser';
 import { api } from '../services/api';
 
 export function useImport() {
+  const [selectedFile, setSelectedFile] = useState(null);
   const [importData, setImportData] = useState([]);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
 
   const handleFileUpload = useCallback((file) => {
-    if (!file) return;
+    if (!file) {
+      setSelectedFile(null);
+      setImportData([]);
+      setError('');
+      return;
+    }
 
+    setSelectedFile(file);
     const fileName = file.name.toLowerCase();
     const fileType = fileName.split('.').pop();
 
@@ -77,12 +84,14 @@ export function useImport() {
   }, [importData]);
 
   const reset = useCallback(() => {
+    setSelectedFile(null);
     setImportData([]);
     setImporting(false);
     setError('');
   }, []);
 
   return {
+    selectedFile,
     importData,
     importing,
     error,

@@ -31,6 +31,7 @@ export function CustomerList() {
   } = useCustomers();
 
   const {
+    selectedFile,
     importData,
     importing,
     error: importError,
@@ -237,9 +238,11 @@ export function CustomerList() {
 
       {showImport && (
         <ImportModal
+          selectedFile={selectedFile}
           importData={importData}
           importing={importing}
           onFileUpload={handleFileSelect}
+          onClearFile={resetImport}
           onImport={handleImport}
           onClose={closeImport}
           onProgressUpdate={(current, total) => setNotice(`Đang import: ${current}/${total}…`)}

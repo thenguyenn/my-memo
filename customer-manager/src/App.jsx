@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
 import { VerificationProvider, useVerification } from './context/VerificationContext';
 import { Layout } from './components/Layout';
 import { VaultLoginScreen } from './components/VaultLoginScreen';
@@ -30,7 +31,7 @@ function RequireVerified({ children }) {
   return (
     <VaultLoginScreen
       title="Mở khóa không gian vận hành"
-      description="Đăng nhập bằng tài khoản Google đã được cấp quyền để truy cập Soát hàng, Care đơn, Chạy 24h và Báo cáo cuối ngày."
+      description="Nhập email nội bộ để nhận mã 6 chữ số hoặc đăng nhập bằng tài khoản Google đã được cấp quyền."
     />
   );
 }
@@ -65,22 +66,24 @@ function RequireOwner({ children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <VerificationProvider>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/" element={<CustomerList />} />
-            <Route path="/soat-hang" element={<RequireVerified><SoatDon /></RequireVerified>} />
-            <Route path="/bao-cao-cuoi-ngay" element={<RequireVerified><BaoCaoCuoiNgay /></RequireVerified>} />
-            <Route path="/care-don" element={<RequireVerified><CareDon /></RequireVerified>} />
-            <Route path="/chay-24h" element={<RequireVerified><Chay24h /></RequireVerified>} />
-            <Route path="/nguoi-dung" element={<RequireOwner><UserManagement /></RequireOwner>} />
-            <Route path="/soat-don" element={<Navigate to="/soat-hang" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-        <VaultUnlockOverlay />
-      </VerificationProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <VerificationProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<CustomerList />} />
+              <Route path="/soat-hang" element={<RequireVerified><SoatDon /></RequireVerified>} />
+              <Route path="/bao-cao-cuoi-ngay" element={<RequireVerified><BaoCaoCuoiNgay /></RequireVerified>} />
+              <Route path="/care-don" element={<RequireVerified><CareDon /></RequireVerified>} />
+              <Route path="/chay-24h" element={<RequireVerified><Chay24h /></RequireVerified>} />
+              <Route path="/nguoi-dung" element={<RequireOwner><UserManagement /></RequireOwner>} />
+              <Route path="/soat-don" element={<Navigate to="/soat-hang" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+          <VaultUnlockOverlay />
+        </VerificationProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

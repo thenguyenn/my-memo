@@ -1,21 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useVerification } from '../context/VerificationContext';
+import { useTheme } from '../context/ThemeContext';
 import { VerificationModal } from './VerificationModal';
 import {
   BarChartIcon,
   BrandVaultIcon,
   ClockBoltIcon,
   CloseIcon,
-  GripVerticalIcon,
   HeadsetIcon,
   LogInIcon,
   LogOutIcon,
   MenuIcon,
+  MoonIcon,
   PackageSearchIcon,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
   ShieldUserIcon,
+  SunIcon,
   UsersIcon,
 } from './Icons';
 
@@ -29,7 +29,6 @@ const NAV_ITEMS = [
 ];
 
 const ORDER_KEY = 'nav-order-v1';
-const COLLAPSE_KEY = 'sidebar-collapsed-v1';
 
 function loadOrder() {
   try {
@@ -39,14 +38,6 @@ function loadOrder() {
     return [...known, ...missing];
   } catch {
     return NAV_ITEMS.map((n) => n.id);
-  }
-}
-
-function loadCollapsed() {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1';
-  } catch {
-    return false;
   }
 }
 
@@ -70,9 +61,9 @@ export function Layout() {
     clearVerification,
   } = useVerification();
 
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const [order, setOrder] = useState(loadOrder);
-  const [collapsed, setCollapsed] = useState(loadCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -82,10 +73,6 @@ export function Layout() {
     .filter((n) => n && (!n.ownerOnly || user?.isOwner));
 
   const visibleItems = isVerified ? items : items.filter((n) => n.id === 'customers');
-
-  const currentNav =
-    NAV_ITEMS.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to))) ||
-    NAV_ITEMS[0];
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -104,18 +91,6 @@ export function Layout() {
     };
   }, [drawerOpen]);
 
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
-      } catch {
-        // Bỏ qua nếu trình duyệt chặn storage
-      }
-      return next;
-    });
-  };
-
   const move = (fromId, toId) => {
     if (!fromId || fromId === toId) return;
     setOrder((prev) => {
@@ -131,86 +106,30 @@ export function Layout() {
   };
 
   return (
-    <div className={`workspace-frame ${collapsed ? 'workspace-frame--collapsed' : ''}`}>
-      {/* Mobile Header (< 768px) */}
-      <header className="mobile-bar">
-        <div className="mobile-bar-left">
+    <div className="bento-shell">
+      {/* Top Header Bar (giống layout ảnh minh họa: Brand trái · Pill Nav giữa · Theme & User phải) */}
+      <header className="bento-topbar">
+        <div className="bento-topbar-left">
           <button
             type="button"
-            className="mobile-menu-btn"
+            className="bento-mobile-menu-btn"
             onClick={() => setDrawerOpen(true)}
             aria-label="Mở menu điều hướng"
             aria-expanded={drawerOpen}
           >
-            <MenuIcon size={20} />
+            <MenuIcon size={19} />
           </button>
-          <span className="mobile-brand">
-            <BrandVaultIcon size={19} className="brand-mark-svg" />
-            <span>The Nguyen</span>
-          </span>
-          <span className="mobile-sep" aria-hidden="true">/</span>
-          <span className="mobile-current">{currentNav.label}</span>
+
+          <NavLink to="/" className="bento-brand">
+            <span className="bento-brand-mark" aria-hidden="true">
+              <BrandVaultIcon size={17} />
+            </span>
+            <span className="bento-brand-name">The Nguyen</span>
+          </NavLink>
         </div>
 
-        <button
-          type="button"
-          className={`verification-badge ${isVerified ? 'verified' : 'unverified'}`}
-          onClick={() => (isVerified ? clearVerification() : requireVerification(() => {}))}
-          title={isVerified ? 'Bấm để đăng xuất' : 'Bấm để đăng nhập bằng Google'}
-        >
-          {isVerified ? <LogOutIcon size={14} /> : <LogInIcon size={14} />}
-          <span>{isVerified ? 'Đăng xuất' : 'Đăng nhập'}</span>
-        </button>
-      </header>
-
-      {/* Backdrop Mobile Drawer */}
-      {drawerOpen && (
-        <div
-          className="sidebar-scrim"
-          onClick={() => setDrawerOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Left Sidebar (Desktop collapsible + Mobile Drawer) */}
-      <aside
-        className={`sidebar ${collapsed ? 'sidebar--collapsed' : ''} ${drawerOpen ? 'sidebar--open' : ''}`}
-        aria-label="Thanh điều hướng chính"
-      >
-        <div className="sidebar-head">
-          <div className="sidebar-brand">
-            {/* <span className="sidebar-brand-icon">
-              <BrandVaultIcon size={20} />
-            </span> */}
-            <div className="sidebar-brand-text">
-              {/* <strong>The Nguyen</strong> */}
-              {/* <span>Bưu cục J&amp;T</span> */}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-            title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-          >
-            {collapsed ? <PanelLeftOpenIcon size={17} /> : <PanelLeftCloseIcon size={17} />}
-          </button>
-
-          <button
-            type="button"
-            className="sidebar-close-mobile"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Đóng menu"
-          >
-            <CloseIcon size={18} />
-          </button>
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Menu chính">
+        <nav className="bento-pill-nav" aria-label="Điều hướng chính">
           {visibleItems.map((n) => {
-            const Icon = n.icon;
             const canDrag = isVerified && visibleItems.length > 1;
             return (
               <NavLink
@@ -218,10 +137,10 @@ export function Layout() {
                 to={n.to}
                 end={n.end}
                 draggable={canDrag}
-                title={collapsed ? n.label : canDrag ? `${n.label} (kéo để đổi vị trí)` : n.label}
+                title={canDrag ? `${n.label} (kéo để đổi vị trí)` : n.label}
                 className={({ isActive }) =>
                   [
-                    'sidebar-link',
+                    'bento-pill-link',
                     isActive && 'active',
                     dragId === n.id && 'dragging',
                     overId === n.id && dragId !== n.id && 'drag-over',
@@ -254,57 +173,168 @@ export function Layout() {
                   setOverId(null);
                 }}
               >
-                <span className="sidebar-link-icon">
-                  <Icon size={18} />
-                </span>
-                <span className="sidebar-link-label">{n.label}</span>
-                {canDrag && (
-                  <span className="sidebar-drag-handle" aria-hidden="true">
-                    <GripVerticalIcon size={13} />
-                  </span>
-                )}
+                <span>{n.label}</span>
               </NavLink>
             );
           })}
+        </nav>
 
+        <div className="bento-topbar-right">
+          {/* Nút chuyển đổi Sáng / Tối với hiệu ứng lan tròn */}
+          <button
+            type="button"
+            className={`theme-toggle-pill ${isDark ? 'is-dark' : 'is-light'}`}
+            onClick={toggleTheme}
+            role="switch"
+            aria-checked={isDark}
+            aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+          >
+            <span className="theme-toggle-track" aria-hidden="true">
+              <span className="theme-toggle-icon theme-toggle-icon--sun">
+                <SunIcon size={13} />
+              </span>
+              <span className="theme-toggle-icon theme-toggle-icon--moon">
+                <MoonIcon size={13} />
+              </span>
+              <span className="theme-toggle-thumb" />
+            </span>
+          </button>
+
+          {isVerified && user ? (
+            <div className="bento-user-cluster">
+              <div className="bento-user-pill" title={user.email}>
+                <span className="bento-avatar" aria-hidden="true">
+                  {getInitials(user)}
+                </span>
+                <span className="bento-user-name">{user.name || user.email}</span>
+              </div>
+              <button
+                type="button"
+                className="bento-icon-action"
+                onClick={clearVerification}
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+              >
+                <LogOutIcon size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="bento-login-pill"
+              onClick={() => requireVerification(() => {})}
+            >
+              <LogInIcon size={15} />
+              <span>Đăng nhập</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Mobile Drawer Backdrop */}
+      {drawerOpen && (
+        <div
+          className="bento-drawer-scrim"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile Slide-Over Drawer */}
+      <aside
+        className={`bento-mobile-drawer ${drawerOpen ? 'bento-mobile-drawer--open' : ''}`}
+        aria-label="Menu điều hướng di động"
+      >
+        <div className="bento-drawer-head">
+          <span className="bento-brand">
+            <span className="bento-brand-mark" aria-hidden="true">
+              <BrandVaultIcon size={17} />
+            </span>
+            <span className="bento-brand-name">The Nguyen</span>
+          </span>
+          <button
+            type="button"
+            className="bento-icon-action"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Đóng menu"
+          >
+            <CloseIcon size={18} />
+          </button>
+        </div>
+
+        <nav className="bento-drawer-nav">
+          {visibleItems.map((n) => {
+            const Icon = n.icon;
+            return (
+              <NavLink
+                key={n.id}
+                to={n.to}
+                end={n.end}
+                className={({ isActive }) => `bento-drawer-link${isActive ? ' active' : ''}`}
+              >
+                <Icon size={18} />
+                <span>{n.label}</span>
+              </NavLink>
+            );
+          })}
           {!isVerified && (
-            <div className="sidebar-locked-hint">
-              <p>Đăng nhập Google để mở khóa Soát hàng, Care đơn, Chạy 24h và Báo cáo cuối ngày.</p>
+            <div className="bento-drawer-hint">
+              Đăng nhập để mở khóa Soát hàng, Care đơn, Chạy 24h và Báo cáo cuối ngày.
             </div>
           )}
         </nav>
 
-        <div className="sidebar-foot">
-          {isVerified && user ? (
-            <div className="sidebar-user" title={user.email}>
-              <span className="sidebar-avatar" aria-hidden="true">
-                {getInitials(user)}
-              </span>
-              <div className="sidebar-user-meta">
-                <strong>{user.name || user.email}</strong>
-                <span>{user.isOwner ? 'Chủ trang web' : user.email}</span>
-              </div>
-            </div>
-          ) : null}
-
+        <div className="bento-drawer-foot">
           <button
             type="button"
-            className={`sidebar-auth-btn ${isVerified ? 'is-verified' : 'is-unverified'}`}
-            onClick={() => (isVerified ? clearVerification() : requireVerification(() => {}))}
-            title={isVerified ? 'Đăng xuất khỏi tài khoản' : 'Đăng nhập bằng Google'}
+            className="bento-drawer-theme-btn"
+            onClick={toggleTheme}
           >
-            {isVerified ? <LogOutIcon size={16} /> : <LogInIcon size={16} />}
-            <span className="sidebar-auth-label">
-              {isVerified ? 'Đăng xuất' : 'Đăng nhập Google'}
-            </span>
+            {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+            <span>{isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="workspace-main">
-        <div key={location.pathname} className="route-stage">
-          <Outlet />
+      {/* Workspace Body: Left Floating Dark Tool Dock + Main Content */}
+      <div className="bento-body">
+        <aside className="bento-dock" aria-label="Thanh truy cập nhanh">
+          <div className="bento-dock-group">
+            {visibleItems.map((n) => {
+              const Icon = n.icon;
+              return (
+                <NavLink
+                  key={n.id}
+                  to={n.to}
+                  end={n.end}
+                  title={n.label}
+                  aria-label={n.label}
+                  className={({ isActive }) => `bento-dock-btn${isActive ? ' active' : ''}`}
+                >
+                  <Icon size={18} />
+                </NavLink>
+              );
+            })}
+          </div>
+
+          <div className="bento-dock-sep" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="bento-dock-btn"
+            onClick={toggleTheme}
+            title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+          >
+            {isDark ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+          </button>
+        </aside>
+
+        <div className="bento-main">
+          <div key={location.pathname} className="route-stage">
+            <Outlet />
+          </div>
         </div>
       </div>
 

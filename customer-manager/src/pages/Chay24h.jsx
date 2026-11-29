@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   computeAutoCareDetail,
@@ -16,8 +16,9 @@ import { chay24hHistory, nextSixAM } from '../utils/careStore';
 import { lookupCare, saveCare } from '../services/careService';
 import { useVerification } from '../context/VerificationContext';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
+import { FileDropSlot } from '../components/FileDropSlot';
 import { MultiSelect } from '../components/MultiSelect';
-import { SortArrowsSvg } from '../components/Icons';
+import { CloseIcon, SortArrowsSvg } from '../components/Icons';
 
 // ─── Hằng số ───────────────────────────────────────────────────────────────
 const CARE_STATUS = {
@@ -115,46 +116,29 @@ const CHAY24H_COLS = [
 ];
 
 // ─── Upload modal (2 file) ────────────────────────────────────────────────
-function FileRow({ idx, title, desc, file, onSelect }) {
-  const ref = useRef(null);
-  return (
-    <div
-      className={`sd-file-row${file ? ' sd-file-row--done' : ''}`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const f = e.dataTransfer.files?.[0];
-        if (f) onSelect(f);
-      }}
-    >
-      <div className="sd-file-num sd-file-num--req">{idx}</div>
-      <div className="sd-file-info">
-        <div className="sd-file-title">{title}</div>
-        <div className="sd-file-desc">{file ? <span className="sd-file-name">{file.name}</span> : desc}</div>
-      </div>
-      <input
-        ref={ref}
-        type="file"
-        accept=".xlsx,.xlsm,.xls,.csv"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          if (e.target.files?.[0]) onSelect(e.target.files[0]);
-          e.target.value = '';
-        }}
-      />
-      <span className="bc-file-status">{file ? 'Đã chọn' : 'Chưa chọn'}</span>
-      <button type="button" className="ghost sd-choose-btn" onClick={() => ref.current?.click()}>
-        {file ? 'Đổi file' : 'Chọn file'}
-      </button>
-    </div>
-  );
-}
-
-function UploadModal({ onClose, onDone }) {
-  const [files, setFiles] = useState({ tonKho: null, trangThai: null });
+function UploadModal({ initialFiles, onFilesChange, onClose, onDone }) {
+  const [files, setFiles] = useState(() => initialFiles || { tonKho: null, trangThai: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const setF = (k) => (f) => setFiles((p) => ({ ...p, [k]: f }));
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  const updateFiles = (updater) => {
+    setFiles((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      onFilesChange?.(next);
+      return next;
+    });
+  };
+
+  const setF = (k) => (f) => updateFiles((p) => ({ ...p, [k]: f }));
+  const clearAll = () => updateFiles({ tonKho: null, trangThai: null });
   const chosen = Object.values(files).filter(Boolean).length;
 
   const start = async () => {
@@ -180,43 +164,59 @@ function UploadModal({ onClose, onDone }) {
 
   return (
     <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="sd-modal">
+      <div className="sd-modal" role="dialog" aria-modal="true" aria-label="Nhập 2 file Chạy 24h">
         <div className="sd-modal-head">
           <div>
-            <p className="sd-modal-eyebrow">CHẠY 24H · DỮ LIỆU NGUỒN</p>
-            <h2 className="sd-modal-title">Nhập 2 file Chạy 24h</h2>
+            <h2 className="sd-modal-title">Nhập 2 file — Chạy 24h</h2>
             <p className="muted">
-              Chọn file Giám sát tồn kho chi tiết và file Trạng thái MVĐ. Sau khi phân tích, hệ thống sẽ tự động xóa các dữ liệu của ngày hiện tại.
+              Chọn hoặc kéo thả file Giám sát tồn kho chi tiết và Trạng thái MVĐ. Có thể đổi hoặc xóa từng file.
             </p>
           </div>
-          <button type="button" className="ghost" onClick={onClose} disabled={busy}>Đóng</button>
+          <button type="button" className="modal-close-icon-btn" onClick={onClose} disabled={busy} aria-label="Đóng hộp thoại">
+            <CloseIcon size={18} />
+          </button>
         </div>
         <div className="sd-modal-body">
           <div className="care-progress"><span style={{ width: `${(chosen / 2) * 100}%` }} /></div>
-          <div className="sd-counter"><span className="sd-counter-val">{chosen}</span> / 2 file đã chọn</div>
-          <FileRow
-            idx="1"
-            title="1. Giám sát tồn kho chi tiết"
+          <div className="sd-counter-row">
+            <div className="sd-counter"><span className="sd-counter-val">{chosen}</span> / 2 file đã chọn</div>
+            {chosen > 0 && (
+              <button type="button" className="sd-clear-files-btn" onClick={clearAll} disabled={busy}>
+                Xóa tất cả file
+              </button>
+            )}
+          </div>
+          <FileDropSlot
+            idx="01"
+            title="Giám sát tồn kho chi tiết"
+            tag="Nguồn 1"
+            tagType="req"
             desc="MVĐ, Tên shipper (Nhân viên phát hàng), Thời gian hàng đến, Số ngày lưu trữ, Loại kiện vấn đề…"
             file={files.tonKho}
+            disabled={busy}
             onSelect={setF('tonKho')}
+            onClear={() => setF('tonKho')(null)}
           />
-          <FileRow
-            idx="2"
-            title="2. Trạng thái MVĐ"
+          <FileDropSlot
+            idx="02"
+            title="Trạng thái MVĐ"
+            tag="Nguồn 2"
+            tagType="req"
             desc="MVĐ, Trạng thái hiện tại, Loại quét kiện cuối cùng, Tên người nhận, Tên sản phẩm, COD…"
             file={files.trangThai}
+            disabled={busy}
             onSelect={setF('trangThai')}
+            onClear={() => setF('trangThai')(null)}
           />
           {error && <div className="notice error" style={{ marginTop: 12 }}>Lỗi: {error}</div>}
           <div className="sd-modal-note">
-            Hỗ trợ Excel .xlsx, .xlsm, .xls, .csv. Hệ thống tự động đối chiếu theo MVĐ, <strong>tự động xóa các dữ liệu của ngày hiện tại ({fmtTodayVN()})</strong> và hiển thị 7 cột lên bảng.
+            Hỗ trợ Excel .xlsx, .xlsm, .xls, .csv. Hệ thống tự động đối chiếu theo MVĐ và <strong>tự động xóa dữ liệu của ngày hiện tại ({fmtTodayVN()})</strong>.
           </div>
         </div>
         <div className="sd-modal-foot">
           <button type="button" className="ghost" onClick={onClose} disabled={busy}>Hủy bỏ</button>
           <button type="button" className="primary" disabled={!chosen || busy} onClick={start}>
-            {busy ? 'Đang phân tích…' : `✓ Phân tích & Chạy 24h (${chosen}/2 file)`}
+            {busy ? 'Đang phân tích…' : `Phân tích & Chạy 24h (${chosen}/2 file)`}
           </button>
         </div>
       </div>
@@ -504,6 +504,7 @@ export function Chay24h() {
   const [showUpload, setShowUpload] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [runs, setRuns] = useState([]);
+  const [uploadedFiles, setUploadedFiles] = useState({ tonKho: null, trangThai: null });
   const [editRows, setEditRows] = useState(null);
   const [notice, setNotice] = useState('');
   const [page, setPage] = useState(1);
@@ -640,13 +641,31 @@ export function Chay24h() {
 
   const removeRun = async (id) => {
     try { await chay24hHistory.deleteRun(id); } catch { /* */ }
-    await refreshRuns();
+    const nextList = await refreshRuns();
+    if (dataset?.id === id || nextList.length === 0) {
+      setDataset(null);
+      setCare({});
+      setFCode('');
+      setFShipper([]);
+      setFTrangThai([]);
+      setFSearch('');
+      setPage(1);
+    }
   };
 
   const removeAllRuns = async () => {
-    if (!window.confirm('Xóa toàn bộ lịch sử Chạy 24h trên trình duyệt này?')) return;
+    if (!window.confirm('Xóa toàn bộ lịch sử Chạy 24h và dữ liệu đang hiển thị?')) return;
     try { await chay24hHistory.clearRuns(); } catch { /* */ }
     await refreshRuns();
+    setDataset(null);
+    setCare({});
+    setFCode('');
+    setFShipper([]);
+    setFTrangThai([]);
+    setFSearch('');
+    setPage(1);
+    setShowHistory(false);
+    showNotice('Đã xóa toàn bộ lịch sử và dữ liệu Chạy 24h hiện tại');
   };
 
   const handleReset = () => {
@@ -1116,11 +1135,18 @@ export function Chay24h() {
         </p>
       </section>
 
-      {showUpload && <UploadModal onClose={() => setShowUpload(false)} onDone={handleImported} />}
+      {showUpload && (
+        <UploadModal
+          initialFiles={uploadedFiles}
+          onFilesChange={setUploadedFiles}
+          onClose={() => setShowUpload(false)}
+          onDone={handleImported}
+        />
+      )}
       {showHistory && (
         <SoatHistoryModal
           runs={runs}
-          eyebrow="LỊCH SỬ CHẠY 24H"
+          activeRunId={dataset?.id || null}
           title="Các lần phân tích Chạy 24h gần đây"
           emptyText="Chưa có lịch sử Chạy 24h. Mỗi lần tải và phân tích 2 file sẽ được lưu lại ở đây và tự xóa lúc 6:00 sáng."
           onClose={() => setShowHistory(false)}

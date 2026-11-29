@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   computeAutoCareDetail,
@@ -12,8 +12,9 @@ import { careHistory, nextSixAM } from '../utils/careStore';
 import { lookupCare, saveCare } from '../services/careService';
 import { useVerification } from '../context/VerificationContext';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
+import { FileDropSlot } from '../components/FileDropSlot';
 import { MultiSelect } from '../components/MultiSelect';
-import { SortArrowsSvg } from '../components/Icons';
+import { CloseIcon, SortArrowsSvg } from '../components/Icons';
 
 // ─── Hằng số ───────────────────────────────────────────────────────────────
 const CARE_STATUS = {
@@ -112,46 +113,29 @@ const CARE_COLS = [
 ];
 
 // ─── Upload modal (2 file) ────────────────────────────────────────────────
-function FileRow({ idx, title, desc, file, onSelect }) {
-  const ref = useRef(null);
-  return (
-    <div
-      className={`sd-file-row${file ? ' sd-file-row--done' : ''}`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const f = e.dataTransfer.files?.[0];
-        if (f) onSelect(f);
-      }}
-    >
-      <div className="sd-file-num sd-file-num--req">{idx}</div>
-      <div className="sd-file-info">
-        <div className="sd-file-title">{title}</div>
-        <div className="sd-file-desc">{file ? <span className="sd-file-name">{file.name}</span> : desc}</div>
-      </div>
-      <input
-        ref={ref}
-        type="file"
-        accept=".xlsx,.xlsm,.xls,.csv"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          if (e.target.files?.[0]) onSelect(e.target.files[0]);
-          e.target.value = '';
-        }}
-      />
-      <span className="bc-file-status">{file ? 'Đã chọn' : 'Chưa chọn'}</span>
-      <button type="button" className="ghost sd-choose-btn" onClick={() => ref.current?.click()}>
-        {file ? 'Đổi file' : 'Chọn file'}
-      </button>
-    </div>
-  );
-}
-
-function UploadModal({ onClose, onDone }) {
-  const [files, setFiles] = useState({ quanLy: null, trangThai: null });
+function UploadModal({ initialFiles, onFilesChange, onClose, onDone }) {
+  const [files, setFiles] = useState(() => initialFiles || { quanLy: null, trangThai: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const setF = (k) => (f) => setFiles((p) => ({ ...p, [k]: f }));
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  const updateFiles = (updater) => {
+    setFiles((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      onFilesChange?.(next);
+      return next;
+    });
+  };
+
+  const setF = (k) => (f) => updateFiles((p) => ({ ...p, [k]: f }));
+  const clearAll = () => updateFiles({ quanLy: null, trangThai: null });
   const chosen = Object.values(files).filter(Boolean).length;
 
   const start = async () => {
@@ -174,43 +158,59 @@ function UploadModal({ onClose, onDone }) {
 
   return (
     <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="sd-modal">
+      <div className="sd-modal" role="dialog" aria-modal="true" aria-label="Nhập 2 file Excel Care đơn">
         <div className="sd-modal-head">
           <div>
-            <p className="sd-modal-eyebrow">QUẢN LÝ VẬN ĐƠN GỬI · DỮ LIỆU NGUỒN</p>
-            <h2 className="sd-modal-title">Nhập 2 file Excel</h2>
+            <h2 className="sd-modal-title">Nhập 2 file Excel — Care đơn</h2>
             <p className="muted">
-              Chọn file Quản lý vận đơn gửi và file Trạng thái mã vận đơn để hệ thống tự tính toán và hiển thị lên bảng.
+              Chọn hoặc kéo thả file Quản lý vận đơn gửi và Trạng thái mã vận đơn. Có thể đổi hoặc xóa từng file.
             </p>
           </div>
-          <button type="button" className="ghost" onClick={onClose} disabled={busy}>Đóng</button>
+          <button type="button" className="modal-close-icon-btn" onClick={onClose} disabled={busy} aria-label="Đóng hộp thoại">
+            <CloseIcon size={18} />
+          </button>
         </div>
         <div className="sd-modal-body">
           <div className="care-progress"><span style={{ width: `${(chosen / 2) * 100}%` }} /></div>
-          <div className="sd-counter"><span className="sd-counter-val">{chosen}</span> / 2 file đã chọn</div>
-          <FileRow
-            idx="1"
-            title="1. Quản lý vận đơn gửi"
+          <div className="sd-counter-row">
+            <div className="sd-counter"><span className="sd-counter-val">{chosen}</span> / 2 file đã chọn</div>
+            {chosen > 0 && (
+              <button type="button" className="sd-clear-files-btn" onClick={clearAll} disabled={busy}>
+                Xóa tất cả file
+              </button>
+            )}
+          </div>
+          <FileDropSlot
+            idx="01"
+            title="Quản lý vận đơn gửi"
+            tag="Nguồn 1"
+            tagType="req"
             desc="Mã vận đơn, Tên người gửi, Tên người nhận, Tên hàng, Số tiền COD…"
             file={files.quanLy}
+            disabled={busy}
             onSelect={setF('quanLy')}
+            onClear={() => setF('quanLy')(null)}
           />
-          <FileRow
-            idx="2"
-            title="2. Trạng thái mã vận đơn"
+          <FileDropSlot
+            idx="02"
+            title="Trạng thái mã vận đơn"
+            tag="Nguồn 2"
+            tagType="req"
             desc="Trạng thái hiện tại, Nơi đang ở, Thời gian quét đến (tính Ngày lưu kho), Kiện vấn đề…"
             file={files.trangThai}
+            disabled={busy}
             onSelect={setF('trangThai')}
+            onClear={() => setF('trangThai')(null)}
           />
           {error && <div className="notice error" style={{ marginTop: 12 }}>Lỗi: {error}</div>}
           <div className="sd-modal-note">
-            Chỉ hỗ trợ Excel .xlsx, .xlsm, .xls, .csv. Hệ thống tự động đối chiếu theo Mã vận đơn, tính Ngày lưu kho từ ngày quét đến tới hiện tại, lấy nơi Đang ở và tự suy luận cột Chi tiết.
+            Hỗ trợ Excel .xlsx, .xlsm, .xls, .csv. Hệ thống tự động đối chiếu theo Mã vận đơn, tính Ngày lưu kho từ ngày quét đến tới hiện tại và suy luận cột Chi tiết.
           </div>
         </div>
         <div className="sd-modal-foot">
           <button type="button" className="ghost" onClick={onClose} disabled={busy}>Hủy bỏ</button>
           <button type="button" className="primary" disabled={!chosen || busy} onClick={start}>
-            {busy ? 'Đang tính toán…' : `✓ Kiểm tra & Tính toán (${chosen}/2 file)`}
+            {busy ? 'Đang tính toán…' : `Kiểm tra & Tính toán (${chosen}/2 file)`}
           </button>
         </div>
       </div>
@@ -497,6 +497,7 @@ export function CareDon() {
   const [showUpload, setShowUpload] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [runs, setRuns] = useState([]);
+  const [uploadedFiles, setUploadedFiles] = useState({ quanLy: null, trangThai: null });
   const [editRows, setEditRows] = useState(null);
   const [notice, setNotice] = useState('');
   const [page, setPage] = useState(1);
@@ -631,13 +632,33 @@ export function CareDon() {
 
   const removeRun = async (id) => {
     try { await careHistory.deleteRun(id); } catch { /* */ }
-    await refreshRuns();
+    const nextList = await refreshRuns();
+    if (dataset?.id === id || nextList.length === 0) {
+      setDataset(null);
+      setCare({});
+      setFCode('');
+      setFTrangThai([]);
+      setFStatus('');
+      setFStaff([]);
+      setFSearch('');
+      setPage(1);
+    }
   };
 
   const removeAllRuns = async () => {
-    if (!window.confirm('Xóa toàn bộ lịch sử Care đơn trên trình duyệt này?')) return;
+    if (!window.confirm('Xóa toàn bộ lịch sử Care đơn và dữ liệu đang hiển thị?')) return;
     try { await careHistory.clearRuns(); } catch { /* */ }
     await refreshRuns();
+    setDataset(null);
+    setCare({});
+    setFCode('');
+    setFTrangThai([]);
+    setFStatus('');
+    setFStaff([]);
+    setFSearch('');
+    setPage(1);
+    setShowHistory(false);
+    showNotice('Đã xóa toàn bộ lịch sử và dữ liệu Care đơn hiện tại');
   };
 
   const handleReset = () => {
@@ -1206,11 +1227,18 @@ export function CareDon() {
         </p>
       </section>
 
-      {showUpload && <UploadModal onClose={() => setShowUpload(false)} onDone={handleImported} />}
+      {showUpload && (
+        <UploadModal
+          initialFiles={uploadedFiles}
+          onFilesChange={setUploadedFiles}
+          onClose={() => setShowUpload(false)}
+          onDone={handleImported}
+        />
+      )}
       {showHistory && (
         <SoatHistoryModal
           runs={runs}
-          eyebrow="LỊCH SỬ CARE ĐƠN"
+          activeRunId={dataset?.id || null}
           title="Các lần tính toán Care đơn gần đây"
           emptyText="Chưa có lịch sử Care đơn. Mỗi lần tải và tính toán 2 file sẽ được lưu lại ở đây và tự xóa lúc 6:00 sáng."
           onClose={() => setShowHistory(false)}

@@ -55,9 +55,24 @@ export function VerificationProvider({ children }) {
 
   const loginWithGoogle = useCallback(async (payload) => {
     const data = await api.loginWithGoogle(payload);
+    if (data?.requiresOtp) {
+      return data;
+    }
     setUser(data.user || null);
     setShowVerifyModal(false);
     if (data?.user) {
+      setVaultUnlocking(true);
+    }
+    const action = pendingRef.current;
+    pendingRef.current = null;
+    if (action) action();
+    return data;
+  }, []);
+
+  const commitSession = useCallback((data, { triggerVaultOverlay = false } = {}) => {
+    setUser(data?.user || null);
+    setShowVerifyModal(false);
+    if (triggerVaultOverlay && data?.user) {
       setVaultUnlocking(true);
     }
     const action = pendingRef.current;
@@ -103,6 +118,7 @@ export function VerificationProvider({ children }) {
     vaultUnlocking,
     finishVaultUnlock,
     loginWithGoogle,
+    commitSession,
     verify: loginWithGoogle,
     requireVerification,
     cancelVerification,

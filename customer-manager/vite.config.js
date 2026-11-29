@@ -49,6 +49,8 @@ function vercelApiDevPlugin() {
             handlerPath = path.resolve(process.cwd(), 'api/customers/[id].js');
           } else if (pathname === '/api/auth/google') {
             handlerPath = path.resolve(process.cwd(), 'api/auth/google.js');
+          } else if (pathname === '/api/auth/otp') {
+            handlerPath = path.resolve(process.cwd(), 'api/auth/otp.js');
           } else if (pathname === '/api/auth/refresh') {
             handlerPath = path.resolve(process.cwd(), 'api/auth/refresh.js');
           } else if (pathname === '/api/auth/logout') {

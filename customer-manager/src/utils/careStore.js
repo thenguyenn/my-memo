@@ -102,13 +102,9 @@ export function createHistoryStore(dbName, storeName = 'runs') {
 
   const getRun = (id) => tx('readonly', (store) => reqP(store.get(id)));
   const deleteRun = (id) =>
-    tx('readwrite', (store) => {
-      store.delete(id);
-    });
+    tx('readwrite', (store) => reqP(store.delete(id)));
   const clearRuns = () =>
-    tx('readwrite', (store) => {
-      store.clear();
-    });
+    tx('readwrite', (store) => reqP(store.clear()));
 
   return {
     purgeExpired,

@@ -4,41 +4,33 @@
 
 ## Direction & Mode
 - **Surface Mode:** `Operate` (nội bộ vận hành bưu cục J&T Express, ưu tiên tốc độ thao tác, khả năng quét bảng dữ liệu Excel dày và trạng thái nghiệp vụ rõ ràng).
-- **Visual Strategy (`Vault-to-Daylight`):**
-  - **Cổng Login (Dark Security Vault):** Nền thép tối chiều sâu (`#0a1014` → `#182a34`), thẻ két trung tâm (`#17232b`, viền `#2a3b46`), đồng hồ số cơ khí SVG 3 lớp và nút đăng nhập Google trắng độ tương phản cao.
-  - **Không gian làm việc (Precision Daylight):** Nền sáng trung tính mát (`#f3f6f8`), bề mặt thẻ/bảng trắng (`#ffffff`), Sidebar trái tách lớp nhẹ (`#eef2f5`) viền mảnh (`#dfe5ea`).
+- **Visual Strategy (`Bento Operations + Tactile OTP Lock`):**
+  - **Không gian làm việc (Light & Dark Bento):** Nền sáng trung tính ấm (`#f2f3f5`) với thẻ bo tròn mềm (`16px`) trắng (`#ffffff`) và điểm nhấn đỏ san hô J&T (`#e04332`) kết hợp pill đen than (`#181a1f`). Chế độ Tối (`[data-theme='dark']`) dùng nền than sâu (`#0d1015`), bề mặt `#151921`, viền `#262e3c`, chữ sáng `#f3f5f8`.
+  - **Cổng Login (Combination Lock OTP + Google OAuth):** Thẻ sọc mịn kim loại bo tròn `26px`, ổ khóa cơ khí SVG mở chốt khi nhập đúng mã 6 chữ số gửi qua email, 6 bánh xe số `0–9` có animation trục lăn xoay dừng đúng chữ số, vòng đếm ngược gửi lại mã và nút Đăng nhập với Google.
 
 ## Typography
-- **UI Sans:** `Be Vietnam Pro` (400, 500, 600, 700) — thang kích thước cố định `12 / 13 / 14 / 16 / 20 / 24px`, hỗ trợ dấu tiếng Việt sắc nét.
-- **Data Monospace:** `JetBrains Mono` (500, 600, 700) kết hợp `font-variant-numeric: tabular-nums` cho Mã vận đơn (MVĐ), số điện thoại, số tiền COD và mốc thời gian.
+- **UI Sans:** `Be Vietnam Pro` (400, 500, 600, 700) — hỗ trợ dấu tiếng Việt sắc nét.
+- **Data Monospace:** `JetBrains Mono` (500, 600, 700) kết hợp `font-variant-numeric: tabular-nums` cho Mã vận đơn (MVĐ), số điện thoại, số tiền COD, dung lượng file và các bánh xe OTP.
 
 ## Color Tokens (`customer-manager/src/style.css`)
 
-| Role | Token | Hex / Value |
-|---|---|---|
-| Workspace Background | `--bg` | `#f3f6f8` |
-| Surface / Card | `--surface` | `#ffffff` |
-| Surface Subtle | `--surface-2` | `#f7f9fb` |
-| Sidebar Layer | `--sidebar-bg` | `#eef2f5` |
-| Border / Strong Border | `--line` / `--line-strong` | `#dfe5ea` / `#c8d2da` |
-| Primary Text / Secondary / Muted | `--text` / `--text-2` / `--muted` | `#111c21` / `#3c4d56` / `#60727c` |
-| Primary Brand Accent | `--primary` / `--primary-hover` / `--primary-soft` | `#0f766e` / `#0b5d57` / `#e5f5f3` |
-| Semantic Status | `--success` / `--warn` / `--danger` / `--info` | `#047857` / `#b45309` / `#b91c1c` / `#1d4ed8` |
-| Vault Gate Surface | `--vault-bg-deep` / `--vault-surface` / `--vault-border` | `#0a1014` / `#17232b` / `#2a3b46` |
-| Vault Active Signals | `--vault-accent` / `--vault-green` / `--vault-amber` | `#14b8a6` / `#22c55e` / `#f59e0b` |
+| Role | Token | Light | Dark |
+|---|---|---|---|
+| Workspace Background | `--bg` | `#f2f3f5` | `#0d1015` |
+| Surface / Card | `--surface` | `#ffffff` | `#151921` |
+| Surface Subtle | `--surface-2` | `#f7f8fa` | `#1c222d` |
+| Floating Dock Surface | `--sidebar-bg` | `#181a1f` | `#181d27` |
+| Border / Strong Border | `--line` / `--line-strong` | `#e6e8ec` / `#d3d7df` | `#262e3c` / `#374255` |
+| Primary Text / Secondary / Muted | `--text` / `--text-2` / `--muted` | `#14171f` / `#3d4452` / `#687182` | `#f3f5f8` / `#c4ccd9` / `#8b95a7` |
+| Primary Brand Accent | `--primary` / `--primary-hover` | `#e04332` / `#c53425` | `#f05a47` / `#ff6e5b` |
+| High-Contrast Active Pill | `--ink-pill` / `--ink-pill-text` | `#181a1f` / `#ffffff` | `#f3f5f8` / `#11141a` |
+| Semantic Status | `--success` / `--warn` / `--danger` / `--info` | `#059669` / `#b45309` / `#dc2626` / `#2563eb` | `#34d399` / `#fbbf24` / `#f87171` / `#60a5fa` |
 
 ## Navigation & Responsive Architecture
-- **Desktop (`>= 1024px`):** Sidebar trái cố định rộng `244px`, thu gọn còn `72px` (lưu `sidebar-collapsed-v1`), giữ nguyên kéo-thả đổi thứ tự module (`nav-order-v1`).
-- **Tablet (`768px – 1023px`):** Sidebar tự động thu gọn về `72px` để nhường diện tích cho bảng dữ liệu.
-- **Mobile (`<= 767px`):** Thanh `mobile-bar` (`56px`) + Slide-over Drawer (`280px`) trượt từ trái kèm scrim và đóng bằng `Esc`.
-- **Tables on Mobile:** `Khách hàng` chuyển dạng Card; các bảng rộng (`Soát hàng`, `Care đơn`, `Chạy 24h`, `Báo cáo cuối ngày`) giữ cuộn ngang mượt với cột đầu tiên dính trái (`position: sticky; left: 0`).
-
-## Iconography & Craft Standards
-- Toàn bộ icon dùng SVG nội bộ đồng bộ tại [Icons.jsx](file:///e:/My%20Memo/customer-manager/src/components/Icons.jsx) (`strokeWidth: 1.75`, `aria-hidden="true"` cho icon trang trí). Không dùng emoji hay ký tự Unicode làm icon.
-- Không dùng `side-tab` (`border-left: 3px` hoặc thanh màu cạnh trái): thẻ KPI và danh sách lịch sử Care dùng full border + chấm chỉ thị trạng thái.
-- Không dùng eyebrow/kicker phía trên tiêu đề.
+- **Desktop (`>= 1024px`):** Thanh điều hướng trên cùng (`.bento-topbar`) gồm Brand trái, thanh Pill giữa (hỗ trợ kéo-thả đổi vị trí `nav-order-v1`), công tắc Sáng/Tối và thông tin tài khoản bên phải; kết hợp thanh Dock nổi dọc tối màu bên trái (`.bento-dock`) cho thao tác chuyển nhanh module.
+- **Tablet & Mobile (`<= 900px`):** Thanh Pill giữa thu gọn vào Slide-over Drawer (`280px`) mở từ nút Menu và đóng bằng `Esc`.
 
 ## Motion Grammar
-- **Focal Moment (`VaultUnlockOverlay`):** Chỉ kích hoạt sau khi `loginWithGoogle()` thành công (không chạy khi F5/`refreshSession`). Tổng thời lượng ~2.05s: vặn núm 2 chiều (`+225deg` → `-135deg`) → xoay tay nắm `+45deg` → thu 4 chốt thép & bật LED xanh → tách 2 cánh cửa 3D (`perspective(1200px) rotateY(±18deg) translateX(±104%)`). Luôn có nút `Bỏ qua (Esc)`.
-- **Routine Transitions:** `130ms` cho phản hồi tức thì, `190ms` (`cubic-bezier(0.16, 1, 0.3, 1)`) cho chuyển route, modal, dropdown, sidebar.
-- **Reduced Motion (`prefers-reduced-motion: reduce`):** Tắt chuyển động xoay/3D, giữ trạng thái đèn xanh và fade mượt trong ~220–380ms.
+- **Theme Switch Wave:** Dùng View Transitions API (`::view-transition-new(root)`) với `clip-path: circle()` lan tròn từ đúng tâm nút chuyển Sáng/Tối (`560ms cubic-bezier(0.22, 1, 0.36, 1)`), kèm fallback cross-fade khi trình duyệt không hỗ trợ.
+- **OTP Tumbler & Padlock Unlock:** Mỗi bánh xe số xoay dọc qua trục số `0–9` (`540ms cubic-bezier(0.22, 1, 0.36, 1)`), dừng chuẩn tại chữ số đã nhập; khi đúng mã, đèn chỉ thị chuyển xanh và móc ổ khóa trượt bật mở (`translateY(-12px) rotate(14deg)`).
+- **Reduced Motion (`prefers-reduced-motion: reduce`):** Tắt hiệu ứng lan tròn và chuyển động xoay, chuyển trạng thái trực tiếp.

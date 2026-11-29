@@ -76,5 +76,5 @@ export async function listRuns() {
 }
 
 export const getRun = (id) => tx('readonly', (store) => reqP(store.get(id)));
-export const deleteRun = (id) => tx('readwrite', (store) => { store.delete(id); });
-export const clearRuns = () => tx('readwrite', (store) => { store.clear(); });
+export const deleteRun = (id) => tx('readwrite', (store) => reqP(store.delete(id)));
+export const clearRuns = () => tx('readwrite', (store) => reqP(store.clear()));

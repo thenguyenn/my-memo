@@ -195,6 +195,70 @@ export function ShieldCheckIcon({ size = 16, className = '' }) {
   );
 }
 
+export function SunIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
+export function MailIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
+
+export function FileSpreadsheetIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M8 13h2M14 13h2M8 17h2M14 17h2" />
+    </svg>
+  );
+}
+
+export function UploadCloudIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+      <path d="M12 12v9" />
+      <path d="m16 16-4-4-4 4" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </svg>
+  );
+}
+
 export function SortArrowsSvg({ activeDir }) {
   return (
     <svg

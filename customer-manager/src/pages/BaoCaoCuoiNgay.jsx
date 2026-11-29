@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   computeBaoCao,
@@ -8,7 +8,8 @@ import {
 } from '../utils/baoCaoParser';
 import { baoCaoHistory, nextSixAM } from '../utils/careStore';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
-import { SortArrowsSvg } from '../components/Icons';
+import { FileDropSlot } from '../components/FileDropSlot';
+import { CloseIcon, SortArrowsSvg } from '../components/Icons';
 
 const fmtPct = (v) => {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
@@ -54,56 +55,29 @@ function sortRows(rows, field, dir) {
   return arr;
 }
 
-function SourceRow({ idx, title, tag, tagType, desc, file, onSelect }) {
-  const ref = useRef(null);
-  const handleDrop = (e) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files?.[0];
-    if (f) onSelect(f);
-  };
-  return (
-    <div
-      className={`sd-file-row${file ? ' sd-file-row--done' : ''}`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={handleDrop}
-    >
-      <div className={`sd-file-num ${tagType === 'req' ? 'sd-file-num--req' : 'sd-file-num--opt'}`}>
-        {idx}
-      </div>
-      <div className="sd-file-info">
-        <div className="sd-file-title">
-          {title}{' '}
-          <span className={tagType === 'req' ? 'sd-tag-req' : 'sd-tag-opt'}>
-            {tag}
-          </span>
-        </div>
-        <div className="sd-file-desc">
-          {file ? <span className="sd-file-name">{file.name}</span> : desc}
-        </div>
-      </div>
-      <input
-        ref={ref}
-        type="file"
-        accept=".xlsx,.xlsm,.xls,.csv"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          if (e.target.files?.[0]) onSelect(e.target.files[0]);
-        }}
-      />
-      <span className="bc-file-status">{file ? 'Đã chọn' : 'Chưa chọn'}</span>
-      <button type="button" className="ghost sd-choose-btn" onClick={() => ref.current?.click()}>
-        {file ? 'Đổi file' : 'Chọn file'}
-      </button>
-    </div>
-  );
-}
-
-function UploadBaoCaoModal({ onClose, onDone }) {
-  const [files, setFiles] = useState({ f1: null, f2: null, f3: null });
+function UploadBaoCaoModal({ initialFiles, onFilesChange, onClose, onDone }) {
+  const [files, setFiles] = useState(() => initialFiles || { f1: null, f2: null, f3: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const setF = (key) => (file) => setFiles((prev) => ({ ...prev, [key]: file }));
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  const updateFiles = (updater) => {
+    setFiles((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      onFilesChange?.(next);
+      return next;
+    });
+  };
+
+  const setF = (key) => (file) => updateFiles((prev) => ({ ...prev, [key]: file }));
+  const clearAll = () => updateFiles({ f1: null, f2: null, f3: null });
   const chosenAll = Object.values(files).filter(Boolean).length;
   const chosenReq = files.f1 ? 1 : 0;
   const canStart = chosenAll >= 1;
@@ -123,62 +97,77 @@ function UploadBaoCaoModal({ onClose, onDone }) {
   };
 
   return (
-    <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sd-modal">
+    <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <div className="sd-modal" role="dialog" aria-modal="true" aria-label="Up file nguồn Báo cáo cuối ngày">
         <div className="sd-modal-head">
           <div>
-            <p className="sd-modal-eyebrow">DỮ LIỆU NGUỒN · BÁO CÁO CUỐI NGÀY</p>
-            <h2 className="sd-modal-title">Up file nguồn</h2>
+            <h2 className="sd-modal-title">Up file nguồn — Báo cáo cuối ngày</h2>
             <p className="muted">
-              Chọn Giám sát hàng phát, Quản lý thu tiền, Ký nhận trong ngày. Giám sát có lịch sử ngày trước.
+              Chọn Giám sát hàng phát, Quản lý thu tiền, Ký nhận trong ngày. Có thể đổi hoặc xóa từng file trước khi chạy.
             </p>
           </div>
-          <button type="button" className="ghost" onClick={onClose}>Đóng</button>
+          <button type="button" className="modal-close-icon-btn" onClick={onClose} disabled={busy} aria-label="Đóng hộp thoại">
+            <CloseIcon size={18} />
+          </button>
         </div>
 
         <div className="sd-modal-body">
-          <div className="sd-counter">
-            <span className="sd-counter-val">{chosenAll}</span> / 3 file đã chọn ·{' '}
-            <span className="sd-counter-val">{chosenReq}</span> / 1 nguồn bắt buộc
+          <div className="care-progress"><span style={{ width: `${(chosenAll / 3) * 100}%` }} /></div>
+          <div className="sd-counter-row">
+            <div className="sd-counter">
+              <span className="sd-counter-val">{chosenAll}</span> / 3 file đã chọn ·{' '}
+              <span className="sd-counter-val">{chosenReq}</span> / 1 nguồn bắt buộc
+            </div>
+            {chosenAll > 0 && (
+              <button type="button" className="sd-clear-files-btn" onClick={clearAll} disabled={busy}>
+                Xóa tất cả file
+              </button>
+            )}
           </div>
 
-          <SourceRow
+          <FileDropSlot
             idx="01"
-            title="01. Giám sát hàng phát Tổng hợp"
+            title="Giám sát hàng phát Tổng hợp"
             tag="Bắt buộc"
             tagType="req"
             desc="Nguồn ngày báo cáo · số đơn phát, ký nhận và nhân viên"
             file={files.f1}
+            disabled={busy}
             onSelect={setF('f1')}
+            onClear={() => setF('f1')(null)}
           />
-          <SourceRow
+          <FileDropSlot
             idx="02"
-            title="02. Quản lý thu tiền"
+            title="Quản lý thu tiền"
             tag="Nguồn QR"
             tagType="opt"
             desc="Nguồn thanh toán QR theo ngày"
             file={files.f2}
+            disabled={busy}
             onSelect={setF('f2')}
+            onClear={() => setF('f2')(null)}
           />
-          <SourceRow
+          <FileDropSlot
             idx="03"
-            title="03. Ký nhận trong ngày"
+            title="Ký nhận trong ngày"
             tag="Nguồn thời hiệu"
             tagType="opt"
             desc="Nguồn ký nhận thời hiệu"
             file={files.f3}
+            disabled={busy}
             onSelect={setF('f3')}
+            onClear={() => setF('f3')(null)}
           />
 
           {error && <div className="notice error" style={{ marginTop: 12 }}>Lỗi: {error}</div>}
 
           <div className="sd-modal-note">
-            Excel .xlsx/.xlsm/.csv tối đa 75 MB mỗi file; dữ liệu được xử lý ngay trên trình duyệt, không gửi lên máy chủ. File Thu tiền và Ký nhận bổ sung chỉ tiêu QR và đúng giờ. Hỗ trợ cả file tổng hợp nhiều bảng.
+            Excel .xlsx/.xlsm/.csv tối đa 75 MB mỗi file; dữ liệu được xử lý ngay trên trình duyệt, không gửi lên máy chủ.
           </div>
         </div>
 
         <div className="sd-modal-foot">
-          <button type="button" className="ghost" onClick={onClose}>Đóng</button>
+          <button type="button" className="ghost" onClick={onClose} disabled={busy}>Đóng</button>
           <button type="button" className="primary" disabled={!canStart || busy} onClick={handleStart}>
             {busy ? 'Đang xử lý…' : 'Bắt đầu báo cáo'}
           </button>
@@ -192,6 +181,8 @@ export function BaoCaoCuoiNgay() {
   const [showUpload, setShowUpload] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [runs, setRuns] = useState([]);
+  const [activeRunId, setActiveRunId] = useState(null);
+  const [uploadedFiles, setUploadedFiles] = useState({ f1: null, f2: null, f3: null });
   const [dataset, setDataset] = useState(null);
   const [reportDate, setReportDate] = useState('');
   const [branch, setBranch] = useState('');
@@ -231,6 +222,7 @@ export function BaoCaoCuoiNgay() {
         const latest = await baoCaoHistory.getRun(list[0].id).catch(() => null);
         if (alive && latest?.dataset) {
           setDataset(latest.dataset);
+          setActiveRunId(latest.id);
           setReportDate(latest.dataset.defaultDate || '');
           setBranch(latest.dataset.branches?.length === 1 ? latest.dataset.branches[0] : '');
         }
@@ -275,12 +267,13 @@ export function BaoCaoCuoiNgay() {
     showNotice('Đã tải và tính toán dữ liệu báo cáo cuối ngày');
 
     try {
-      await baoCaoHistory.saveRun({
+      const id = await baoCaoHistory.saveRun({
         dataset: withTs,
         files: fileNames,
         summaryTitle: `Ngày ${fmtDateVN(ds.defaultDate)}${ds.branches?.length ? ` · ${ds.branches.join(', ')}` : ''}`,
         summaryMeta: `Giám sát: ${ds.giamSat.length} dòng · Thu tiền: ${ds.thuTien.length} dòng · Ký nhận: ${ds.kyNhan.length} dòng`,
       });
+      setActiveRunId(id);
       await refreshRuns();
     } catch {
       /* bỏ qua nếu trình duyệt chặn IndexedDB */
@@ -296,6 +289,7 @@ export function BaoCaoCuoiNgay() {
         return;
       }
       setDataset(run.dataset);
+      setActiveRunId(run.id);
       setReportDate(run.dataset.defaultDate || '');
       setBranch(run.dataset.branches?.length === 1 ? run.dataset.branches[0] : '');
       setSearch('');
@@ -308,17 +302,32 @@ export function BaoCaoCuoiNgay() {
 
   const removeRun = async (id) => {
     try { await baoCaoHistory.deleteRun(id); } catch { /* */ }
-    await refreshRuns();
+    const nextList = await refreshRuns();
+    if (activeRunId === id || nextList.length === 0) {
+      setDataset(null);
+      setActiveRunId(null);
+      setReportDate('');
+      setBranch('');
+      setSearch('');
+    }
   };
 
   const removeAllRuns = async () => {
-    if (!window.confirm('Xóa toàn bộ lịch sử Báo cáo cuối ngày?')) return;
+    if (!window.confirm('Xóa toàn bộ lịch sử Báo cáo cuối ngày và dữ liệu đang hiển thị?')) return;
     try { await baoCaoHistory.clearRuns(); } catch { /* */ }
     await refreshRuns();
+    setDataset(null);
+    setActiveRunId(null);
+    setReportDate('');
+    setBranch('');
+    setSearch('');
+    setShowHistory(false);
+    showNotice('Đã xóa toàn bộ lịch sử và dữ liệu báo cáo hiện tại');
   };
 
   const handleReset = () => {
     setDataset(null);
+    setActiveRunId(null);
     setReportDate('');
     setBranch('');
     setSearch('');
@@ -805,6 +814,8 @@ export function BaoCaoCuoiNgay() {
 
       {showUpload && (
         <UploadBaoCaoModal
+          initialFiles={uploadedFiles}
+          onFilesChange={setUploadedFiles}
           onClose={() => setShowUpload(false)}
           onDone={handleDoneUpload}
         />
@@ -813,7 +824,7 @@ export function BaoCaoCuoiNgay() {
       {showHistory && (
         <SoatHistoryModal
           runs={runs}
-          eyebrow="LỊCH SỬ BÁO CÁO CUỐI NGÀY"
+          activeRunId={activeRunId}
           title="Các lần chạy báo cáo gần đây"
           emptyText="Chưa có lịch sử báo cáo. Mỗi lần bấm “Bắt đầu báo cáo” sẽ được lưu lại ở đây và tự xóa lúc 6:00 sáng."
           onClose={() => setShowHistory(false)}
