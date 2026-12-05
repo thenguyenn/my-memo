@@ -1,16 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calcDaysFromNow, parseSoatDon } from '../utils/soatDonParser';
 import * as XLSX from 'xlsx';
 import { MultiSelect } from '../components/MultiSelect';
 import { SoatHistoryModal } from '../components/SoatHistoryModal';
-import { FileDropSlot } from '../components/FileDropSlot';
-import { CloseIcon, SortArrowsSvg } from '../components/Icons';
 import { clearRuns, deleteRun, getRun, listRuns, nextSixAM, purgeExpired, saveRun } from '../utils/soatHistory';
 
 // ─── helpers ───────────────────────────────────────────────────────────────
 const SortIcon = ({ field, cur, dir }) => (
   <span className="sd-sort" aria-hidden="true">
-    <SortArrowsSvg activeDir={field === cur ? dir : null} />
+    <i className={field === cur && dir === 'asc' ? 'on' : ''}>▲</i>
+    <i className={field === cur && dir === 'desc' ? 'on' : ''}>▼</i>
   </span>
 );
 
@@ -31,33 +30,46 @@ function StatusBadge({ code }) {
   return <span className={`sd-badge ${m.cls}`}>{m.label}</span>;
 }
 
-// ─── Upload modal ───────────────────────────────────────────────────────────
-function UploadModal({ initialFiles, onFilesChange, onClose, onDone }) {
-  const [files, setFiles] = useState(
-    () => initialFiles || { f1: null, f2: null, f3: null, f4: null, f5: null }
+// ─── Upload row component ───────────────────────────────────────────────────
+function FileRow({ idx, label, desc, required, file, onSelect }) {
+  const ref = useRef(null);
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer.files?.[0];
+    if (f) onSelect(f);
+  };
+  return (
+    <div
+      className={`sd-file-row${file ? ' sd-file-row--done' : ''}`}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDrop}
+    >
+      <div className={`sd-file-num ${required ? 'sd-file-num--req' : 'sd-file-num--opt'}`}>{idx}</div>
+      <div className="sd-file-info">
+        <div className="sd-file-title">
+          {label}&nbsp;
+          <span className={required ? 'sd-tag-req' : 'sd-tag-opt'}>
+            {required ? 'Bắt buộc' : 'Chưa có logic'}
+          </span>
+        </div>
+        <div className="sd-file-desc">{file ? <span className="sd-file-name">✔ {file.name}</span> : desc}</div>
+      </div>
+      <input ref={ref} type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }}
+        onChange={(e) => { if (e.target.files?.[0]) onSelect(e.target.files[0]); }} />
+      <button className="ghost sd-choose-btn" onClick={() => ref.current?.click()}>
+        {file ? 'Đổi file' : 'Chọn file'}
+      </button>
+    </div>
   );
+}
+
+// ─── Upload modal ───────────────────────────────────────────────────────────
+function UploadModal({ onClose, onDone }) {
+  const [files, setFiles] = useState({ f1: null, f2: null, f3: null, f4: null, f5: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !busy) onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
-
-  const updateFiles = (updater) => {
-    setFiles((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      onFilesChange?.(next);
-      return next;
-    });
-  };
-
-  const setF = (key) => (file) => updateFiles((prev) => ({ ...prev, [key]: file }));
-  const clearAll = () => updateFiles({ f1: null, f2: null, f3: null, f4: null, f5: null });
-
+  const setF = (key) => (file) => setFiles((prev) => ({ ...prev, [key]: file }));
   const chosenMain = [files.f1, files.f2, files.f3].filter(Boolean).length;
   const chosenAll  = Object.values(files).filter(Boolean).length;
   const canStart   = chosenAll >= 1;
@@ -75,64 +87,51 @@ function UploadModal({ initialFiles, onFilesChange, onClose, onDone }) {
   };
 
   return (
-    <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="sd-modal" role="dialog" aria-modal="true" aria-label="Up file nguồn Soát hàng">
+    <div className="sd-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sd-modal">
         <div className="sd-modal-head">
           <div>
-            <h2 className="sd-modal-title">Up file nguồn — Soát hàng</h2>
-            <p className="muted">Chọn hoặc kéo thả file Excel nguồn. Bạn có thể đổi hoặc xóa từng file trước khi chạy.</p>
+            <p className="sd-modal-eyebrow">📤 DỮ LIỆU NGUỒN · SOÁT HÀNG</p>
+            <h2 className="sd-modal-title">⬆ Up file nguồn</h2>
+            <p className="muted">Chọn đủ 3 nguồn chính rồi nhấn bắt đầu soát hàng. Nguồn 4 và 5 để dự phòng.</p>
           </div>
-          <button type="button" className="modal-close-icon-btn" onClick={onClose} disabled={busy} aria-label="Đóng hộp thoại">
-            <CloseIcon size={18} />
-          </button>
+          <button className="ghost" onClick={onClose}>Đóng</button>
         </div>
 
         <div className="sd-modal-body">
-          <div className="care-progress"><span style={{ width: `${(chosenMain / 3) * 100}%` }} /></div>
-          <div className="sd-counter-row">
-            <div className="sd-counter">
-              <span className="sd-counter-val">{chosenAll}</span> / 5 file đã chọn ·{' '}
-              <span className="sd-counter-val">{chosenMain}</span> / 3 nguồn chính
-            </div>
-            {chosenAll > 0 && (
-              <button type="button" className="sd-clear-files-btn" onClick={clearAll} disabled={busy}>
-                Xóa tất cả file
-              </button>
-            )}
+          <div className="sd-counter">
+            <span className="sd-counter-val">{chosenAll}</span> / 5 file đã chọn ·{' '}
+            <span className="sd-counter-val">{chosenMain}</span> / 3 nguồn chính
           </div>
 
-          <FileDropSlot idx="01" tag="Bắt buộc" tagType="req" file={files.f1} disabled={busy}
-            onSelect={setF('f1')} onClear={() => setF('f1')(null)}
-            title="Xuất vận đơn phát hàng"
+          <FileRow idx="01" required file={files.f1} onSelect={setF('f1')}
+            label="Xuất vận đơn phát hàng"
             desc="Mã vận đơn, Người nhận, Shipper, Địa chỉ, COD" />
-          <FileDropSlot idx="02" tag="Bắt buộc" tagType="req" file={files.f2} disabled={busy}
-            onSelect={setF('f2')} onClear={() => setF('f2')(null)}
-            title="Trạng thái MVĐ"
+          <FileRow idx="02" required file={files.f2} onSelect={setF('f2')}
+            label="Trạng thái MVĐ"
             desc="Trạng thái, thời gian thao tác, loại quét kiện cuối, xác nhận ký nhận / chuyển hoàn" />
-          <FileDropSlot idx="03" tag="Bắt buộc" tagType="req" file={files.f3} disabled={busy}
-            onSelect={setF('f3')} onClear={() => setF('f3')(null)}
-            title="Kỳ nhận trong ngày – Chi tiết"
+          <FileRow idx="03" required file={files.f3} onSelect={setF('f3')}
+            label="Kỳ nhận trong ngày – Chi tiết"
             desc="42 cột: nhân viên phát, ngày lưu kho, kiện vấn đề, loại kiện, chuyển hoàn…" />
-          <FileDropSlot idx="04" tag="Dự phòng" tagType="opt" file={files.f4} disabled={busy}
-            onSelect={setF('f4')} onClear={() => setF('f4')(null)}
-            title="Nguồn bổ sung 4"
+          <FileRow idx="04" required={false} file={files.f4} onSelect={setF('f4')}
+            label="Nguồn bổ sung 4"
             desc="Chưa cấu hình logic – có thể chọn file, chưa tham gia đối chiếu." />
-          <FileDropSlot idx="05" tag="Dự phòng" tagType="opt" file={files.f5} disabled={busy}
-            onSelect={setF('f5')} onClear={() => setF('f5')(null)}
-            title="Nguồn bổ sung 5"
+          <FileRow idx="05" required={false} file={files.f5} onSelect={setF('f5')}
+            label="Nguồn bổ sung 5"
             desc="Chưa cấu hình logic – có thể chọn file, chưa tham gia đối chiếu." />
 
-          {error && <div className="notice error" style={{ marginTop: 12 }}>{error}</div>}
+          {error && <div className="notice error" style={{ marginTop: 12 }}>❌ {error}</div>}
 
           <div className="sd-modal-note">
-            Excel được đọc và đối chiếu ngay trên trình duyệt, không gửi dữ liệu vận đơn lên máy chủ.
+            ℹ️ Excel được đọc và đối chiếu ngay trên trình duyệt, không gửi dữ liệu vận đơn lên máy chủ.
+            Nguồn bổ sung 4 và 5 chưa có logic, không tham gia vào tính toán.
           </div>
         </div>
 
         <div className="sd-modal-foot">
-          <button type="button" className="ghost" onClick={onClose} disabled={busy}>Đóng</button>
-          <button type="button" className="primary" disabled={!canStart || busy} onClick={start}>
-            {busy ? 'Đang xử lý…' : 'Bắt đầu soát hàng'}
+          <button className="ghost" onClick={onClose}>Đóng</button>
+          <button className="primary" disabled={!canStart || busy} onClick={start}>
+            {busy ? 'Đang xử lý…' : '✔ Bắt đầu soát hàng'}
           </button>
         </div>
       </div>
@@ -141,10 +140,10 @@ function UploadModal({ initialFiles, onFilesChange, onClose, onDone }) {
 }
 
 // ─── Stat card ───────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, active, onClick }) {
+function StatCard({ icon, label, value, color, active, onClick }) {
   return (
     <div
-      className={`sd-stat-card sd-stat-card-- sd-stat-card--clickable${active ? ' sd-stat-card--active' : ''}`}
+      className={`sd-stat-card sd-stat-card--clickable${active ? ' sd-stat-card--active' : ''}`}
       role="button"
       tabIndex={0}
       aria-pressed={!!active}
@@ -152,6 +151,7 @@ function StatCard({ label, value, color, active, onClick }) {
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
     >
+      <div className={`sd-stat-icon sd-stat-icon--${color}`}>{icon}</div>
       <div>
         <div className={`sd-stat-val sd-stat-val--${color}`}>{value}</div>
         <div className="sd-stat-label">{label}</div>
@@ -199,25 +199,24 @@ const dash = (v) => (v === '' || v === null || v === undefined ? '—' : v);
 const nowrap = { whiteSpace: 'nowrap' };
 
 const COLS = [
-  { key: 'maVanDon',            label: 'MÃ VẬN ĐƠN',                    width: '11%', render: (r) => <strong className="sd-code">{r.maVanDon}</strong> },
-  { key: 'soNgayLuuTru',        label: 'SỐ NGÀY LƯU KHO',               width: '9%',  center: true, render: (r) => dash(r.soNgayLuuTru) },
-  { key: 'tenNhanVienPhatHang', label: 'NHÂN VIÊN PHÁT KIỆN',           width: '12%', render: (r) => dash(r.tenNhanVienPhatHang) },
-  { key: 'nguoiNhan',           label: 'NGƯỜI NHẬN',                    width: '10%', render: (r) => dash(r.nguoiNhan) },
-  { key: 'diaChi',              label: 'ĐỊA CHỈ',                       width: '15%', nosort: true,
+  { key: 'maVanDon',            label: 'MÃ VẬN ĐƠN',                min: 150, render: (r) => <strong className="sd-code">{r.maVanDon}</strong> },
+  { key: 'soNgayLuuTru',        label: 'SỐ NGÀY LƯU KHO',           min: 140, center: true, render: (r) => dash(r.soNgayLuuTru) },
+  { key: 'tenNhanVienPhatHang', label: 'NHÂN VIÊN PHÁT KIỆN',       min: 170, render: (r) => dash(r.tenNhanVienPhatHang) },
+  { key: 'nguoiNhan',           label: 'NGƯỜI NHẬN',                min: 140, render: (r) => dash(r.nguoiNhan) },
+  { key: 'diaChi',              label: 'ĐỊA CHỈ',                   min: 240, nosort: true,
     render: (r) => <span className="sd-addr" title={r.diaChi}>{dash(r.diaChi)}</span> },
-  { key: 'thoiGianKienVanDe',   label: 'THỜI GIAN KIỆN VẤN ĐỀ',         width: '11%', render: (r) => <span style={nowrap}>{dash(r.thoiGianKienVanDe)}</span> },
-  { key: 'loaiKienVanDe',       label: 'LOẠI KIỆN VẤN ĐỀ',              width: '10%', render: (r) => (r.loaiKienVanDe
+  { key: 'thoiGianKienVanDe',   label: 'THỜI GIAN KIỆN VẤN ĐỀ',     min: 190, render: (r) => <span style={nowrap}>{dash(r.thoiGianKienVanDe)}</span> },
+  { key: 'loaiKienVanDe',       label: 'LOẠI KIỆN VẤN ĐỀ',          min: 190,
+    render: (r) => (r.loaiKienVanDe
       ? <span className="sd-badge sd-badge-orange" title={r.phanLoaiKienVanDe}>{r.loaiKienVanDe}</span> : '—') },
-  { key: 'thoiGianThaoTac',     label: 'THỜI GIAN THAO TÁC CUỐI CÙNG',  width: '12%', render: (r) => <span style={nowrap}>{dash(r.thoiGianThaoTac)}</span> },
-  { key: 'loaiQuetKienCuoi',    label: 'LOẠI QUÉT KIỆN CUỐI CÙNG',      width: '10%', render: (r) => dash(r.loaiQuetKienCuoi) },
+  { key: 'thoiGianThaoTac',     label: 'THỜI GIAN THAO TÁC CUỐI CÙNG', min: 210, render: (r) => <span style={nowrap}>{dash(r.thoiGianThaoTac)}</span> },
+  { key: 'loaiQuetKienCuoi',    label: 'LOẠI QUÉT KIỆN CUỐI CÙNG',  min: 190, render: (r) => dash(r.loaiQuetKienCuoi) },
 ];
 
 export function SoatDon() {
   const [showUpload, setShowUpload]   = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [runs, setRuns]               = useState([]);
-  const [activeRunId, setActiveRunId] = useState(null);
-  const [uploadedFiles, setUploadedFiles] = useState({ f1: null, f2: null, f3: null, f4: null, f5: null });
   const [rawRows, setRawRows]         = useState([]);
   const [stats, setStats]             = useState(null);
   const [warnings, setWarnings]       = useState([]);
@@ -278,51 +277,37 @@ export function SoatDon() {
   const handleDone = async (result, names = []) => {
     loadResult(result);
     setShowUpload(false);
-    showNotice(`Đã xử lý ${result.rows.length} vận đơn từ dữ liệu upload`);
+    showNotice(`✅ Đã xử lý ${result.rows.length} vận đơn từ dữ liệu upload`);
     try {
-      const id = await saveRun({ rows: result.rows, stats: result.stats, warnings: result.warnings, files: names });
-      setActiveRunId(id);
+      await saveRun({ rows: result.rows, stats: result.stats, warnings: result.warnings, files: names });
       await refreshRuns();
     } catch (e) {
-      showNotice(`Lỗi: Không lưu được lịch sử: ${e.message || e}`, 6000);
+      showNotice(`⚠ Không lưu được lịch sử: ${e.message || e}`, 6000);
     }
   };
 
   const handleReset = () => {
-    setRawRows([]); setStats(null); setWarnings([]); setActiveRunId(null);
+    setRawRows([]); setStats(null); setWarnings([]);
     resetFilters();
-    showNotice('Đã làm mới toàn bộ dữ liệu');
+    showNotice('↺ Đã làm mới toàn bộ dữ liệu');
   };
 
   const openRun = async (id) => {
     try {
       const run = await getRun(id);
-      if (!run) { showNotice('Lỗi: Bản ghi đã bị xóa'); await refreshRuns(); return; }
+      if (!run) { showNotice('⚠ Bản ghi đã bị xóa'); await refreshRuns(); return; }
       loadResult(run);
-      setActiveRunId(run.id);
       setShowHistory(false);
-      showNotice(`Đã mở lại lần soát ${run.total} vận đơn`);
+      showNotice(`🕘 Đã mở lại lần soát ${run.total} vận đơn`);
     } catch (e) {
-      showNotice(`Lỗi: Không mở được: ${e.message || e}`);
+      showNotice(`❌ Không mở được: ${e.message || e}`);
     }
   };
-  const removeRun = async (id) => {
-    try { await deleteRun(id); } catch { /* */ }
-    const nextRuns = await listRuns().catch(() => []);
-    setRuns(nextRuns);
-    if (activeRunId === id || nextRuns.length === 0) {
-      setRawRows([]); setStats(null); setWarnings([]); setActiveRunId(null);
-      resetFilters();
-    }
-  };
+  const removeRun = async (id) => { try { await deleteRun(id); } catch { /* */ } await refreshRuns(); };
   const removeAllRuns = async () => {
-    if (!window.confirm('Xóa toàn bộ lịch sử soát và dữ liệu đang hiển thị?')) return;
+    if (!window.confirm('Xóa toàn bộ lịch sử soát?')) return;
     try { await clearRuns(); } catch { /* */ }
-    setRuns([]);
-    setRawRows([]); setStats(null); setWarnings([]); setActiveRunId(null);
-    resetFilters();
-    setShowHistory(false);
-    showNotice('Đã xóa toàn bộ lịch sử và dữ liệu hiện tại');
+    await refreshRuns();
   };
 
   // ── Tùy chọn cho các ô lọc ──
@@ -381,8 +366,9 @@ export function SoatDon() {
   };
 
   const exportExcel = () => {
-    if (!filtered.length) { showNotice('Lỗi: Không có dữ liệu để xuất'); return; }
-    const data = sorted.map((r) => ({
+    if (!filtered.length) { showNotice('⚠ Không có dữ liệu để xuất!'); return; }
+    const data = sorted.map((r, i) => ({
+      'STT': i + 1,
       'Mã vận đơn': r.maVanDon,
       'Số ngày lưu kho': r.soNgayLuuTru,
       'Nhân viên phát kiện': r.tenNhanVienPhatHang,
@@ -407,7 +393,7 @@ export function SoatDon() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Soát hàng');
     XLSX.writeFile(wb, `SoatHang_${new Date().toISOString().slice(0, 10)}.xlsx`);
-    showNotice('Đã xuất Excel thành công');
+    showNotice('✅ Đã xuất Excel thành công!');
   };
 
   const hasData = rawRows.length > 0;
@@ -428,26 +414,26 @@ export function SoatDon() {
           {/* {hasData && (
             <p className="muted" style={{ marginTop: 4 }}>
               Tổng <strong>{rawRows.length}</strong> vận đơn ·{' '}
-              {warnings.map((w, i) => <span key={i} style={{ color: '#d97706' }}>{w} </span>)}
+              {warnings.map((w, i) => <span key={i} style={{ color: '#d97706' }}>⚠ {w} </span>)}
             </p>
           )} */}
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => { refreshRuns(); setShowHistory(true); }}>
-            Lịch sử soát{runs.length ? ` (${runs.length})` : ''}
+            🕘 Lịch sử soát{runs.length ? ` (${runs.length})` : ''}
           </button>
           {hasData && (
             <>
-              <button className="ghost" onClick={exportExcel}>Xuất Excel</button>
-              <button className="ghost" onClick={handleReset}>Làm mới</button>
+              <button className="ghost" onClick={exportExcel}>📊 Xuất Excel</button>
+              <button className="ghost" onClick={handleReset}>↺ Làm mới</button>
             </>
           )}
-          <button className="primary" onClick={() => setShowUpload(true)}>Up file</button>
+          <button className="primary" onClick={() => setShowUpload(true)}>⬆ Up file</button>
         </div>
       </section>
 
       {notice && (
-        <div className={`notice ${notice.startsWith('Lỗi') ? 'error' : 'success'}`}>
+        <div className={`notice ${notice.includes('❌') || notice.includes('⚠') ? 'error' : 'success'}`}>
           {notice}
         </div>
       )}
@@ -455,16 +441,16 @@ export function SoatDon() {
       {/* ── Stats Dashboard ── */}
       {hasData && stats && (
         <section className="sd-stats-grid">
-          <StatCard label="Tổng vận đơn"         value={stats.total}       color="blue"   active={noFilter} onClick={clickTotal} />
-          <StatCard label="Có thông tin NV phát" value={stats.hasStaff}    color="green"  active={filterFlag === 'hasStaff'} onClick={() => clickFlag('hasStaff')} />
-          <StatCard label="Hàng đến"             value={stats.arrived}     color="teal"   active={filterStatus === 'arrived'} onClick={() => clickStatus('arrived')} />
-          <StatCard label="Đang phát hàng"       value={stats.delivering}  color="orange" active={filterStatus === 'delivering'} onClick={() => clickStatus('delivering')} />
-          <StatCard label="Từ chối nhận"          value={stats.refused}     color="red"    active={filterStatus === 'refused'} onClick={() => clickStatus('refused')} />
-          <StatCard label="Chuyển hoàn"          value={stats.returning}   color="blue2"  active={filterStatus === 'returning'} onClick={() => clickStatus('returning')} />
-          <StatCard label="Hẹn lại"              value={stats.rescheduled} color="purple" active={filterStatus === 'rescheduled'} onClick={() => clickStatus('rescheduled')} />
-          <StatCard label="Không liên lạc"       value={stats.nocontact}   color="yellow" active={filterStatus === 'nocontact'} onClick={() => clickStatus('nocontact')} />
-          <StatCard label="Có kiện vấn đề"       value={stats.hasIssue}    color="orange" active={filterFlag === 'hasIssue'} onClick={() => clickFlag('hasIssue')} />
-          <StatCard label="Đã ký nhận"            value={stats.delivered}   color="green"  active={filterStatus === 'delivered'} onClick={() => clickStatus('delivered')} />
+          <StatCard icon="📦" label="Tổng vận đơn"         value={stats.total}       color="blue"   active={noFilter} onClick={clickTotal} />
+          <StatCard icon="✅" label="Có thông tin NV phát" value={stats.hasStaff}    color="green"  active={filterFlag === 'hasStaff'} onClick={() => clickFlag('hasStaff')} />
+          <StatCard icon="⬇" label="Hàng đến"             value={stats.arrived}     color="teal"   active={filterStatus === 'arrived'} onClick={() => clickStatus('arrived')} />
+          <StatCard icon="🚚" label="Đang phát hàng"       value={stats.delivering}  color="orange" active={filterStatus === 'delivering'} onClick={() => clickStatus('delivering')} />
+          <StatCard icon="✖" label="Từ chối nhận"          value={stats.refused}     color="red"    active={filterStatus === 'refused'} onClick={() => clickStatus('refused')} />
+          <StatCard icon="🔄" label="Chuyển hoàn"          value={stats.returning}   color="blue2"  active={filterStatus === 'returning'} onClick={() => clickStatus('returning')} />
+          <StatCard icon="🕐" label="Hẹn lại"              value={stats.rescheduled} color="purple" active={filterStatus === 'rescheduled'} onClick={() => clickStatus('rescheduled')} />
+          <StatCard icon="📵" label="Không liên lạc"       value={stats.nocontact}   color="yellow" active={filterStatus === 'nocontact'} onClick={() => clickStatus('nocontact')} />
+          <StatCard icon="⚠" label="Có kiện vấn đề"       value={stats.hasIssue}    color="orange" active={filterFlag === 'hasIssue'} onClick={() => clickFlag('hasIssue')} />
+          <StatCard icon="✔" label="Đã ký nhận"            value={stats.delivered}   color="green"  active={filterStatus === 'delivered'} onClick={() => clickStatus('delivered')} />
         </section>
       )}
 
@@ -496,7 +482,7 @@ export function SoatDon() {
             ))}
           </div>
           <div className="sd-filter-actions">
-            <button className="ghost" onClick={resetFilters}>Xóa lọc</button>
+            <button className="ghost" onClick={resetFilters}>✕ Xóa lọc</button>
           </div>
         </section>
       )}
@@ -518,11 +504,12 @@ export function SoatDon() {
           <table className="sd-table">
             <thead>
               <tr>
+                <th className="sd-th-idx">#</th>
                 {COLS.map((c) => (
                   <th
                     key={c.key}
-                    style={{ width: c.width }}
                     className={`${c.nosort ? '' : 'sd-th-sort'}${c.center ? ' sd-center' : ''}`}
+                    style={{ minWidth: c.min }}
                     onClick={c.nosort ? undefined : () => handleSort(c.key)}
                   >
                     <span className="sd-th-inner">
@@ -536,6 +523,7 @@ export function SoatDon() {
             <tbody>
               {pageRows.map((r, i) => (
                 <tr key={r.maVanDon + i} className="sd-row">
+                  <td className="sd-idx">{(safePage - 1) * pageSize + i + 1}</td>
                   {COLS.map((c) => (
                     <td key={c.key} className={c.center ? 'sd-center' : ''}>{c.render(r)}</td>
                   ))}
@@ -543,9 +531,9 @@ export function SoatDon() {
               ))}
               {pageRows.length === 0 && (
                 <tr className="sd-row">
-                  <td colSpan={COLS.length} className="sd-none">
+                  <td colSpan={COLS.length + 1} className="sd-none">
                     {!hasData
-                      ? <>Chưa có dữ liệu. Nhấn <strong>Up file</strong> để bắt đầu soát hàng hoặc mở từ <strong>Lịch sử soát</strong>.</>
+                      ? <>Chưa có dữ liệu. Nhấn <strong>⬆ Up file</strong> để bắt đầu soát hàng hoặc mở từ <strong>🕘 Lịch sử soát</strong>.</>
                       : 'Không có vận đơn nào khớp bộ lọc.'}
                   </td>
                 </tr>
@@ -579,18 +567,10 @@ export function SoatDon() {
         )}
       </section>
 
-      {showUpload && (
-        <UploadModal
-          initialFiles={uploadedFiles}
-          onFilesChange={setUploadedFiles}
-          onClose={() => setShowUpload(false)}
-          onDone={handleDone}
-        />
-      )}
+      {showUpload && <UploadModal onClose={() => setShowUpload(false)} onDone={handleDone} />}
       {showHistory && (
         <SoatHistoryModal
           runs={runs}
-          activeRunId={activeRunId}
           onClose={() => setShowHistory(false)}
           onOpen={openRun}
           onDelete={removeRun}
