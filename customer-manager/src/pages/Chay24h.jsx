@@ -69,6 +69,11 @@ const nk = (s) =>
 
 const getSortVal = (r, field) => {
   if (field === 'cod') return Number(r.cod) || 0;
+  if (field === 'soNgayLuuKho') {
+    return r.soNgayLuuKho === null || r.soNgayLuuKho === undefined || r.soNgayLuuKho === ''
+      ? null
+      : Number(r.soNgayLuuKho);
+  }
   if (field === 'tenShipper') {
     const t = String(r._shipper ?? r.tenShipper ?? '').trim().toLowerCase();
     return t || null;
@@ -105,10 +110,11 @@ function Badge({ meta }) {
   return <span className={`sd-badge ${meta.cls}`}>{meta.label}</span>;
 }
 
-// ─── Cấu hình 6 cột chuẩn của bảng Chạy 24h ────────────────────────────────
+// ─── Cấu hình 7 cột chuẩn của bảng Chạy 24h ────────────────────────────────
 const CHAY24H_COLS = [
   { key: 'maVanDon',       label: 'Mã vận đơn' },
   { key: 'tenShipper',     label: 'Tên người thao tác' },
+  { key: 'soNgayLuuKho',   label: 'Số ngày tồn', center: true },
   { key: 'tenSanPham',     label: 'Tên sản phẩm' },
   { key: 'cod',            label: 'COD', right: true },
   { key: 'trangThai',      label: 'Trạng thái' },
@@ -392,9 +398,9 @@ function Chay24hModal({ rows, care, shipperList, onClose, onSave }) {
                 ) : null}
               </Info>
               {single.soNgayLuuKho !== null && single.soNgayLuuKho !== undefined && (
-                <Info label="Số ngày lưu kho">
+                <Info label="Số ngày tồn">
                   <strong>{single.soNgayLuuKho} ngày</strong>
-                  {single.thoiGianQuetDen && <small> (Đến: {single.thoiGianQuetDen})</small>}
+                  {single.thoiGianQuetDen && <small> (Quét đến: {single.thoiGianQuetDen})</small>}
                 </Info>
               )}
               {single.diaChi && <div className="care-info-wide"><span>Địa chỉ nhận</span><strong>{single.diaChi}</strong></div>}
@@ -886,7 +892,7 @@ export function Chay24h() {
     setShowSigned(false);
   };
 
-  // Xuất đúng 6 cột chuẩn theo thứ tự đang lọc & sắp xếp
+  // Xuất đúng 7 cột chuẩn theo thứ tự đang lọc & sắp xếp
   const exportExcel = () => {
     if (!sorted.length) {
       showNotice('Lỗi: Không có dữ liệu để xuất');
@@ -896,6 +902,7 @@ export function Chay24h() {
       [
         'MVĐ',
         'Tên shipper',
+        'Số ngày tồn',
         'Tên sản phẩm',
         'COD',
         'Trạng thái',
@@ -904,6 +911,7 @@ export function Chay24h() {
       ...sorted.map((r) => [
         r.maVanDon,
         r._shipper,
+        r.soNgayLuuKho !== null && r.soNgayLuuKho !== undefined ? `${r.soNgayLuuKho} ngày` : '',
         r.tenSanPham,
         r.cod,
         r.trangThai,
@@ -911,7 +919,7 @@ export function Chay24h() {
       ]),
     ];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [16, 20, 22, 14, 18, 24].map((wch) => ({ wch }));
+    ws['!cols'] = [16, 20, 14, 22, 14, 18, 24].map((wch) => ({ wch }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Chay 24h');
     const d = new Date();
@@ -1034,7 +1042,7 @@ export function Chay24h() {
         </div>
       </section>
 
-      {/* Bảng dữ liệu chính: 6 cột chuẩn + sắp xếp ở thead */}
+      {/* Bảng dữ liệu chính: 7 cột chuẩn + sắp xếp ở thead */}
       <section className="panel table-panel">
         <div className="table-toolbar">
           <h2>Danh sách vận đơn chạy 24h</h2>
@@ -1073,6 +1081,12 @@ export function Chay24h() {
                 >
                   <td className="care-col-code">{r.maVanDon}</td>
                   <td className="care-col-cust" title={r._shipper}>{r._shipper || '—'}</td>
+                  <td
+                    className="care-col-date sd-center"
+                    title={r.thoiGianQuetDen ? `Quét đến: ${r.thoiGianQuetDen}` : ''}
+                  >
+                    {r.soNgayLuuKho !== null && r.soNgayLuuKho !== undefined ? `${r.soNgayLuuKho} ngày` : '—'}
+                  </td>
                   <td title={r.tenSanPham}>{r.tenSanPham || '—'}</td>
                   <td className="care-col-cod">{fmtMoney(r.cod)}</td>
                   <td

@@ -24,7 +24,7 @@ import {
  *  - Tự động XÓA các dữ liệu của ngày hiện tại VÀ các đơn đã thao tác trong ngày hiện tại
  *    (các vận đơn có Thời gian thao tác hiện tại / Thời gian thao tác cuối cùng / Thời gian kiện vấn đề /
  *    Thời gian hàng đến / Thời gian quét đến trùng với ngày hiện tại, hoặc Số ngày lưu trữ = 0).
- *  - Hiển thị 6 cột chuẩn: MVĐ | Tên shipper | Tên sản phẩm | COD | Trạng thái | Chi tiết.
+ *  - Hiển thị 7 cột chuẩn: MVĐ | Tên người thao tác | Số ngày tồn | Tên sản phẩm | COD | Trạng thái | Chi tiết.
  */
 
 const nk = (s) =>
@@ -164,19 +164,19 @@ export function fmtTodayVN(now = new Date()) {
 }
 
 const ARRIVAL_DATE_ALIASES = [
-  'thoigianhangden',
   'thoigianquetden',
   'thoigianquetkienden',
+  'thoigianhangden',
   'thoigiandenbuucuc',
   'thoigiannhapkho',
   'thoigianden',
-  'tghangden',
   'tgquetden',
-  'ngayhangden',
+  'tghangden',
   'ngayquetden',
+  'ngayhangden',
   'ngayden',
-  'hangden',
   'quetden',
+  'hangden',
   'thoigiannhankien',
   'thoigiannhapkien',
   'thoigiannhap',
