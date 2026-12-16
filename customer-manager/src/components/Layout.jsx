@@ -14,6 +14,7 @@ import {
   MenuIcon,
   MoonIcon,
   PackageSearchIcon,
+  QrCodeIcon,
   ShieldUserIcon,
   SunIcon,
   UsersIcon,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { id: 'bao-cao-cuoi-ngay', to: '/bao-cao-cuoi-ngay', label: 'Báo cáo cuối ngày', icon: BarChartIcon },
   { id: 'care-don', to: '/care-don', label: 'Care đơn', icon: HeadsetIcon },
   { id: 'chay-24h', to: '/chay-24h', label: 'Chạy 24h', icon: ClockBoltIcon },
+  { id: 'tao-qr', to: '/tao-qr', label: 'Tạo QR', icon: QrCodeIcon },
   { id: 'nguoi-dung', to: '/nguoi-dung', label: 'Người dùng', ownerOnly: true, icon: ShieldUserIcon },
 ];
 
@@ -280,7 +282,7 @@ export function Layout() {
           })}
           {!isVerified && (
             <div className="bento-drawer-hint">
-              Đăng nhập để mở khóa Soát hàng, Care đơn, Chạy 24h và Báo cáo cuối ngày.
+              Đăng nhập để mở khóa Soát hàng, Care đơn, Chạy 24h, Tạo QR và Báo cáo cuối ngày.
             </div>
           )}
         </nav>

@@ -195,4 +195,11 @@ export const api = {
       method: 'DELETE',
     });
   },
+
+  async uploadQrImage(payload) {
+    return this.request('/api/qr-media', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };

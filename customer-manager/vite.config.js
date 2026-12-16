@@ -57,6 +57,8 @@ function vercelApiDevPlugin() {
             handlerPath = path.resolve(process.cwd(), 'api/auth/logout.js');
           } else if (pathname === '/api/users') {
             handlerPath = path.resolve(process.cwd(), 'api/users/index.js');
+          } else if (pathname === '/api/qr-media') {
+            handlerPath = path.resolve(process.cwd(), 'api/qr-media/index.js');
           }
 
           if (!handlerPath) return next();

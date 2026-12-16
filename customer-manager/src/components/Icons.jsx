@@ -259,6 +259,97 @@ export function ArrowLeftIcon({ size = 15, className = '' }) {
   );
 }
 
+export function QrCodeIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="3" y="3" width="7" height="7" rx="1.2" />
+      <rect x="14" y="3" width="7" height="7" rx="1.2" />
+      <rect x="3" y="14" width="7" height="7" rx="1.2" />
+      <path d="M14 14h3v3h-3z" />
+      <path d="M20 14v3" />
+      <path d="M14 20h6" />
+      <path d="M20 20v0.01" />
+    </svg>
+  );
+}
+
+export function PrinterIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <polyline points="6 9 6 2 18 2 18 9" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <rect x="6" y="14" width="12" height="8" rx="1" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+export function CopyIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="9" y="9" width="13" height="13" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
+export function ClipboardIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    </svg>
+  );
+}
+
+export function ImageIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <rect x="3" y="3" width="18" height="18" rx="2.5" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="m21 15-4.5-4.5a2 2 0 0 0-2.83 0L6 18" />
+    </svg>
+  );
+}
+
+export function TypeTextIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <polyline points="4 7 4 4 20 4 20 7" />
+      <line x1="9" y1="20" x2="15" y2="20" />
+      <line x1="12" y1="4" x2="12" y2="20" />
+    </svg>
+  );
+}
+
+export function ExternalLinkIcon({ size = 14, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  );
+}
+
 export function SortArrowsSvg({ activeDir }) {
   return (
     <svg

@@ -11,6 +11,7 @@ import { SoatDon } from './pages/SoatDon';
 import { BaoCaoCuoiNgay } from './pages/BaoCaoCuoiNgay';
 import { CareDon } from './pages/CareDon';
 import { Chay24h } from './pages/Chay24h';
+import { QrGenerator } from './pages/QrGenerator';
 import { UserManagement } from './pages/UserManagement';
 import { LockIcon } from './components/Icons';
 
@@ -76,6 +77,7 @@ export default function App() {
               <Route path="/bao-cao-cuoi-ngay" element={<RequireVerified><BaoCaoCuoiNgay /></RequireVerified>} />
               <Route path="/care-don" element={<RequireVerified><CareDon /></RequireVerified>} />
               <Route path="/chay-24h" element={<RequireVerified><Chay24h /></RequireVerified>} />
+              <Route path="/tao-qr" element={<RequireVerified><QrGenerator /></RequireVerified>} />
               <Route path="/nguoi-dung" element={<RequireOwner><UserManagement /></RequireOwner>} />
               <Route path="/soat-don" element={<Navigate to="/soat-hang" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
