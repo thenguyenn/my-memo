@@ -350,6 +350,63 @@ export function TrashIcon({ size = 15, className = '' }) {
   );
 }
 
+export function MessageSquareIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <line x1="8" y1="9" x2="16" y2="9" />
+      <line x1="8" y1="13" x2="13" y2="13" />
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ size = 14, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <polyline points="18 15 12 9 6 15" />
+    </svg>
+  );
+}
+
+export function ArrowDownIcon({ size = 14, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+export function RotateCcwIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+export function SlidersIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+      <circle cx="9" cy="6" r="2" fill="var(--surface, #fff)" />
+      <circle cx="15" cy="12" r="2" fill="var(--surface, #fff)" />
+      <circle cx="10" cy="18" r="2" fill="var(--surface, #fff)" />
+    </svg>
+  );
+}
+
 export function SortArrowsSvg({ activeDir }) {
   return (
     <svg
