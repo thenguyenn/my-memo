@@ -5337,6 +5337,678 @@ table.care-sheet-table tbody tr.care-tone-green:hover td  { background: #c6e0bd;
   background: var(--ios-text);
 }
 
+/* ───────── Platform Sub-mode Controls & Android Presets ───────── */
+.sms-submode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sms-submode-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.sms-android-mode-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.sms-style-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+.sms-style-swatch--teal {
+  background: linear-gradient(135deg, #0b221e 0%, #b5f5ec 100%);
+}
+
+.sms-style-swatch--indigo {
+  background: linear-gradient(135deg, #1b1c22 0%, #b0c6ff 100%);
+}
+
+.sms-android-mode-box .qr-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sms-preset-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.sms-preset-strip-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sms-preset-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sms-preset-btns .qr-mini-btn.is-active-preset {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sms-color-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sms-color-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.sms-color-dot:hover {
+  transform: scale(1.08);
+}
+
+.sms-color-dot.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+}
+
+.sms-color-dot:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+}
+
+/* ───────── Faithful Android Google Messages Screen (390px logical width) ───────── */
+.and-phone-screen {
+  width: 390px;
+  min-width: 320px;
+  max-width: 100%;
+  min-height: 760px;
+  border-radius: 30px;
+  background: var(--and-header-bg, #0a221e);
+  color: var(--and-header-text, #e4efea);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.24), 0 4px 12px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: 'Google Sans Text', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.and-phone-screen.is-light {
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+/* Android Status Bar */
+.and-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 6px 16px 2px 18px;
+  color: var(--and-status-text);
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.and-status-bar:hover .and-status-time {
+  opacity: 0.72;
+}
+
+.and-status-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.and-status-time {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.and-hz-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  opacity: 0.88;
+  line-height: 1;
+}
+
+.and-hz-num {
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.03em;
+}
+
+.and-hz-unit {
+  font-size: 5.8px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.and-status-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.and-alarm-svg,
+.and-wifi-svg {
+  display: block;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.and-net-speed {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.86;
+}
+
+.and-net-speed-top {
+  font-size: 7.4px;
+  font-weight: 600;
+}
+
+.and-net-speed-bot {
+  font-size: 6.4px;
+  font-weight: 600;
+}
+
+.and-net-text {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.and-volte-inline {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.and-volte-stacked {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-size: 6.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  opacity: 0.9;
+}
+
+.and-signal-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.6px;
+  height: 11px;
+}
+
+.and-signal-bar {
+  width: 2.3px;
+  border-radius: 0.9px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.and-signal-bar.is-active {
+  opacity: 0.92;
+}
+
+.and-signal-bar--1 { height: 4px; }
+.and-signal-bar--2 { height: 6.2px; }
+.and-signal-bar--3 { height: 8.6px; }
+.and-signal-bar--4 { height: 11px; }
+
+.and-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.and-battery-body {
+  position: relative;
+  width: 24px;
+  height: 12.5px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.and-battery.is-outline .and-battery-body {
+  border: 1.25px solid color-mix(in srgb, currentColor 86%, transparent);
+  background: transparent;
+}
+
+.and-battery.is-filled .and-battery-body,
+.and-battery.is-low-power .and-battery-body,
+.and-battery.is-charging .and-battery-body,
+.and-battery.is-critical .and-battery-body {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.and-phone-screen.is-light .and-battery.is-filled .and-battery-body,
+.and-phone-screen.is-light .and-battery.is-low-power .and-battery-body,
+.and-phone-screen.is-light .and-battery.is-charging .and-battery-body,
+.and-phone-screen.is-light .and-battery.is-critical .and-battery-body {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.and-battery-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #d6d9e2;
+}
+
+.and-phone-screen.is-light .and-battery.is-filled .and-battery-fill {
+  background: #232836;
+}
+
+.and-battery.is-low-power .and-battery-fill {
+  background: #f5b731;
+}
+
+.and-battery.is-charging .and-battery-fill {
+  background: #34c759;
+}
+
+.and-battery.is-critical .and-battery-fill {
+  background: #f25555;
+}
+
+.and-battery-num {
+  position: relative;
+  z-index: 1;
+  font-size: 8.8px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.and-battery.is-outline .and-battery-num {
+  color: currentColor;
+}
+
+.and-battery.is-filled .and-battery-num {
+  color: #111318;
+}
+
+.and-phone-screen.is-light .and-battery.is-filled .and-battery-num {
+  color: #ffffff;
+}
+
+.and-battery.is-low-power .and-battery-num {
+  color: #121417;
+}
+
+.and-battery.is-charging .and-battery-num,
+.and-battery.is-critical .and-battery-num {
+  color: #ffffff;
+}
+
+.and-battery-nub {
+  width: 1.8px;
+  height: 4.8px;
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+  opacity: 0.72;
+}
+
+/* Android App Bar Header */
+.and-nav-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  background: var(--and-header-bg);
+  flex-shrink: 0;
+}
+
+.and-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--and-header-icon);
+  flex-shrink: 0;
+}
+
+.and-contact-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 4px 2px;
+  color: var(--and-header-text);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.and-contact-btn:hover .and-contact-name {
+  opacity: 0.82;
+}
+
+.and-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--and-avatar-fg, #141718);
+}
+
+.and-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.and-avatar-initial {
+  font-size: 18.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.and-avatar-silhouette {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.and-contact-name {
+  font-size: 18.5px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.and-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  color: var(--and-header-icon);
+}
+
+.and-header-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.and-menu-dot {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  background: var(--and-menu-dot, #ef5350);
+}
+
+/* Android Rounded Chat Sheet (Anchored Bottom like Google Messages) */
+.and-chat-sheet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--and-sheet-bg, #061b17);
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+}
+
+.and-thread {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px 12px 10px;
+}
+
+.and-timestamp {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--and-ts-text);
+  line-height: 1.35;
+  margin: 4px 0 10px;
+}
+
+.and-timestamp.has-top-gap {
+  margin-top: 18px;
+}
+
+.and-service-label {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--and-service-text);
+  line-height: 1.4;
+  margin: 2px 0 14px;
+}
+
+.and-msg-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  cursor: pointer;
+  border-radius: 16px;
+  outline: none;
+}
+
+.and-msg-group.is-tight {
+  margin-top: 3px;
+}
+
+.and-msg-group--outgoing {
+  align-items: flex-end;
+}
+
+.and-msg-group--incoming {
+  align-items: flex-start;
+}
+
+.and-msg-group:focus-visible .and-bubble {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.and-bubble-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.and-bubble {
+  max-width: 294px;
+  padding: 11px 16px;
+  border-radius: 20px;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.and-bubble.is-failed {
+  max-width: 260px;
+}
+
+.and-bubble--outgoing {
+  background: var(--and-out-bg);
+  color: var(--and-out-text);
+}
+
+.and-bubble--outgoing.is-grouped-prev {
+  border-top-right-radius: 6px;
+}
+
+.and-bubble--outgoing.is-grouped-next {
+  border-bottom-right-radius: 6px;
+}
+
+.and-bubble--incoming {
+  background: var(--and-in-bg);
+  color: var(--and-in-text);
+}
+
+.and-bubble--incoming.is-grouped-prev {
+  border-top-left-radius: 6px;
+}
+
+.and-bubble--incoming.is-grouped-next {
+  border-bottom-left-radius: 6px;
+}
+
+.and-bubble--incoming .ios-bubble-link {
+  color: var(--and-in-link);
+}
+
+.and-error-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--and-danger);
+  flex-shrink: 0;
+}
+
+.and-status-caption {
+  margin-top: 4px;
+  padding-right: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--and-ts-text);
+}
+
+.and-status-caption.is-failed {
+  color: var(--and-danger);
+  padding-right: 26px;
+}
+
+/* Android Bottom Composer Bar */
+.and-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 12px;
+  flex-shrink: 0;
+}
+
+.and-composer-pill {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px 0 11px;
+  border-radius: 23px;
+  background: var(--and-composer-bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.and-composer-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--and-composer-icon);
+  flex-shrink: 0;
+}
+
+.and-composer-placeholder {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  color: var(--and-composer-placeholder);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.and-composer-right-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--and-composer-icon);
+  flex-shrink: 0;
+}
+
+.and-action-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--and-action-bg);
+  color: var(--and-action-icon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.and-home-indicator-wrap {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 6px;
+}
+
+.and-home-indicator {
+  width: 108px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--and-status-text);
+  opacity: 0.72;
+}
+
 @media (max-width: 1080px) {
   .sms-workbench {
     grid-template-columns: 1fr;

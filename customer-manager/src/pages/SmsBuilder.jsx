@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ANDROID_AVATAR_COLORS,
+  ANDROID_PRESETS,
   clampInt,
+  cloneAndroidPresetState,
   cloneDefaultSmsState,
   createMessageId,
   exportSmsPngBlob,
   exportSmsPngDataUrl,
   formatVietnamPhoneDisplay,
+  formatVietnamPhoneLocal,
+  getAndroidPalette,
+  getContactInitial,
   getCurrentTimeHHMM,
   getStatusCaption,
   isTailMessage,
@@ -240,6 +246,298 @@ function IosHeader({
   );
 }
 
+function AndroidStatusBar({
+  statusTime,
+  signalBars,
+  networkType,
+  battery,
+  batteryMode,
+  androidStyle,
+  show144Hz,
+  showAlarm,
+  netSpeed,
+  showVoLte,
+  onSelectStatusBar,
+}) {
+  const pct = clampInt(battery, 0, 100, 67);
+  const netParts = String(netSpeed || '').trim().split(/\s+/).filter(Boolean);
+  const batStateClass =
+    batteryMode === 'charging'
+      ? 'is-charging'
+      : batteryMode === 'low-power'
+        ? 'is-low-power'
+        : pct <= 20
+          ? 'is-critical'
+          : androidStyle === 'indigo'
+            ? 'is-filled'
+            : 'is-outline';
+
+  return (
+    <div
+      className="and-status-bar"
+      onClick={onSelectStatusBar}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelectStatusBar();
+        }
+      }}
+      title="Nhấn để chỉnh giờ và thanh trạng thái"
+    >
+      <div className="and-status-left">
+        <span className="and-status-time">{statusTime || '19:37'}</span>
+        {show144Hz && (
+          <span className="and-hz-badge" aria-hidden="true">
+            <span className="and-hz-num">144</span>
+            <span className="and-hz-unit">HZ</span>
+          </span>
+        )}
+      </div>
+
+      <div className="and-status-right" aria-hidden="true">
+        {showAlarm && (
+          <svg className="and-alarm-svg" viewBox="0 0 16 16" width="12" height="12" fill="none">
+            <circle cx="8" cy="8.6" r="4.8" stroke="currentColor" strokeWidth="1.35" />
+            <path
+              d="M8 6.1v2.6l1.8 1.1M3.2 4.3 5 2.7M12.8 4.3 11 2.7"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+
+        {netParts.length > 0 && (
+          <span className="and-net-speed">
+            <span className="and-net-speed-top">{netParts[0]}</span>
+            {netParts.length > 1 && (
+              <span className="and-net-speed-bot">{netParts.slice(1).join(' ')}</span>
+            )}
+          </span>
+        )}
+
+        {networkType === 'wifi' ? (
+          <svg className="and-wifi-svg" viewBox="0 0 18 14" width="14" height="11" fill="none">
+            <path
+              d="M1.8 5.2C5.8 1.6 12.2 1.6 16.2 5.2"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M4.5 7.9C7.1 5.6 10.9 5.6 13.5 7.9"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M7.1 10.5C8.2 9.5 9.8 9.5 10.9 10.5"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <circle cx="9" cy="12.5" r="1.25" fill="currentColor" />
+          </svg>
+        ) : (
+          <span className="and-net-text">{networkType}</span>
+        )}
+
+        {showVoLte &&
+          (androidStyle === 'indigo' ? (
+            <span className="and-volte-stacked">
+              <span>Vo</span>
+              <span>LTE</span>
+            </span>
+          ) : (
+            <span className="and-volte-inline">VoLTE</span>
+          ))}
+
+        <span className="and-signal-bars">
+          {[1, 2, 3, 4].map((level) => (
+            <span
+              key={level}
+              className={`and-signal-bar and-signal-bar--${level}${
+                level <= signalBars ? ' is-active' : ''
+              }`}
+            />
+          ))}
+        </span>
+
+        <span className={`and-battery ${batStateClass}`}>
+          <span className="and-battery-body">
+            {batStateClass !== 'is-outline' && (
+              <span className="and-battery-fill" style={{ width: `${Math.max(16, pct)}%` }} />
+            )}
+            <span className="and-battery-num">{pct}</span>
+          </span>
+          <span className="and-battery-nub" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AndroidHeader({
+  phoneNumber,
+  avatarMode,
+  avatarInitials,
+  avatarImage,
+  avatarColor,
+  showMenuDot,
+  onSelectPhone,
+}) {
+  const initialChar = getContactInitial(phoneNumber, avatarInitials);
+  return (
+    <div className="and-nav-header">
+      <span className="and-back-btn" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path
+            d="M19 12H5m6.5-6.5L5 12l6.5 6.5"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+
+      <button
+        type="button"
+        className="and-contact-btn"
+        onClick={onSelectPhone}
+        title="Nhấn để chỉnh tên liên hệ hoặc số điện thoại"
+      >
+        <span
+          className="and-avatar"
+          style={{ backgroundColor: avatarColor || '#F26494' }}
+        >
+          {avatarMode === 'image' && avatarImage ? (
+            <img src={avatarImage} alt="" className="and-avatar-img" />
+          ) : avatarMode === 'initials' ? (
+            <span className="and-avatar-initial">{initialChar}</span>
+          ) : (
+            <svg
+              className="and-avatar-silhouette"
+              viewBox="0 0 38 38"
+              width="38"
+              height="38"
+              aria-hidden="true"
+            >
+              <circle cx="19" cy="14.8" r="6" fill="currentColor" />
+              <path
+                d="M7.6 31.2c0-5 5.1-8.6 11.4-8.6s11.4 3.6 11.4 8.6V34H7.6v-2.8Z"
+                fill="currentColor"
+              />
+            </svg>
+          )}
+        </span>
+
+        <span className="and-contact-name">{phoneNumber.trim() || '0867 461 524'}</span>
+      </button>
+
+      <div className="and-header-actions" aria-hidden="true">
+        <span className="and-header-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2Z" />
+          </svg>
+        </span>
+        <span className="and-header-icon and-menu-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <circle cx="12" cy="5.5" r="1.9" />
+            <circle cx="12" cy="12" r="1.9" />
+            <circle cx="12" cy="18.5" r="1.9" />
+          </svg>
+          {showMenuDot && <span className="and-menu-dot" />}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AndroidComposerBar({ placeholder, actionIcon }) {
+  return (
+    <div className="and-composer-bar" aria-hidden="true">
+      <div className="and-composer-pill">
+        <span className="and-composer-plus">
+          <svg viewBox="0 0 26 26" width="24" height="24" fill="none">
+            <path
+              d="M21.4 10.6A9.2 9.2 0 1 1 14.8 4"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+            />
+            <path
+              d="M12.5 8.8v8.4M8.3 13h8.4"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+            />
+            <path
+              d="M20 2.4c0 2 .9 2.9 2.9 2.9-2 0-2.9.9-2.9 2.9 0-2-.9-2.9-2.9-2.9 2 0 2.9-.9 2.9-2.9Z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+
+        <span className="and-composer-placeholder">
+          {(placeholder || 'Tin nhắn văn bản').trim()}
+        </span>
+
+        <span className="and-composer-right-icons">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none">
+            <circle cx="12" cy="12" r="8.8" stroke="currentColor" strokeWidth="1.65" />
+            <circle cx="9" cy="10" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="10" r="1.2" fill="currentColor" />
+            <path
+              d="M8.5 14.3c.8 1.5 2.1 2.2 3.5 2.2s2.7-.7 3.5-2.2"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+            />
+          </svg>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2.6" stroke="currentColor" strokeWidth="1.65" />
+            <circle cx="8.8" cy="9.4" r="1.35" fill="currentColor" />
+            <path
+              d="M6.2 16.5 10.1 12l2.8 3 2.4-2.4 2.7 3.9"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </div>
+
+      <span className="and-action-btn">
+        {actionIcon === 'mic' ? (
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none">
+            <rect x="8.8" y="3.5" width="6.4" height="10.8" rx="3.2" stroke="currentColor" strokeWidth="1.75" />
+            <path
+              d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0M12 17.8V21M8.8 21h6.4"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none">
+            <path
+              d="M4 9.7v4.6M8 6.5v11M12 4v16M16 6.5v11M20 9.7v4.6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
+      </span>
+    </div>
+  );
+}
+
 export function SmsBuilder() {
   const [state, setState] = useState(() => loadSavedSmsState());
   const [selectedMsgId, setSelectedMsgId] = useState(() => loadSavedSmsState().messages[0]?.id || '');
@@ -279,6 +577,83 @@ export function SmsBuilder() {
     setState((prev) => ({ ...prev, [key]: value }));
   }, []);
 
+  const handlePlatformChange = (nextPlatform) => {
+    if (nextPlatform === state.platform) return;
+    setState((prev) => {
+      if (nextPlatform === 'android') {
+        const style = prev.androidStyle === 'indigo' ? 'indigo' : 'teal';
+        const isIosDefaultService =
+          prev.serviceLabel === 'Tin nhắn văn bản • SMS' || prev.serviceLabel === 'iMessage';
+        const isIosDefaultPlaceholder =
+          prev.composerPlaceholder === 'Tin nhắn văn bản • SMS' ||
+          prev.composerPlaceholder === 'iMessage' ||
+          !prev.composerPlaceholder.trim();
+        return {
+          ...prev,
+          platform: 'android',
+          phoneTheme: 'dark',
+          batteryMode: prev.batteryMode === 'low-power' ? 'normal' : prev.batteryMode,
+          serviceLabel: isIosDefaultService ? '' : prev.serviceLabel,
+          composerPlaceholder: isIosDefaultPlaceholder
+            ? 'Tin nhắn văn bản'
+            : prev.composerPlaceholder,
+          androidAvatarColor:
+            prev.androidAvatarColor || (style === 'indigo' ? '#EE6358' : '#F26494'),
+          androidActionIcon: style === 'indigo' ? 'mic' : 'waveform',
+        };
+      }
+
+      const nextIosLabel = prev.channel === 'imessage' ? 'iMessage' : 'Tin nhắn văn bản • SMS';
+      const isAndroidDefaultService =
+        !prev.serviceLabel.trim() || prev.serviceLabel.startsWith('Đang nhắn tin với ');
+      const isAndroidDefaultPlaceholder =
+        prev.composerPlaceholder === 'Tin nhắn văn bản' || !prev.composerPlaceholder.trim();
+      return {
+        ...prev,
+        platform: 'ios',
+        phoneTheme: 'light',
+        serviceLabel: isAndroidDefaultService ? nextIosLabel : prev.serviceLabel,
+        composerPlaceholder: isAndroidDefaultPlaceholder
+          ? nextIosLabel
+          : prev.composerPlaceholder,
+      };
+    });
+  };
+
+  const handleAndroidStyleChange = (nextStyle) => {
+    setState((prev) => {
+      const isIndigo = nextStyle === 'indigo';
+      const isDefaultAvatarColor =
+        !prev.androidAvatarColor ||
+        prev.androidAvatarColor === '#F26494' ||
+        prev.androidAvatarColor === '#EE6358';
+      return {
+        ...prev,
+        platform: 'android',
+        androidStyle: isIndigo ? 'indigo' : 'teal',
+        phoneTheme: 'dark',
+        androidAvatarColor: isDefaultAvatarColor
+          ? isIndigo
+            ? '#EE6358'
+            : '#F26494'
+          : prev.androidAvatarColor,
+        androidActionIcon: isIndigo ? 'mic' : 'waveform',
+        androidShow144Hz: !isIndigo,
+        androidShowAlarm: !isIndigo,
+        androidNetSpeed: isIndigo ? '' : prev.androidNetSpeed || '4.27 KB/s',
+      };
+    });
+  };
+
+  const handleApplyAndroidPreset = (style) => {
+    const fresh = cloneAndroidPresetState(style);
+    setState(fresh);
+    setSelectedMsgId(fresh.messages[0]?.id || '');
+    setQuickMvd(style === 'teal' ? '857688521597' : '862929961292');
+    const label = ANDROID_PRESETS[style]?.label || 'Android';
+    flashNotice('info', `Đã nạp dữ liệu ${label}.`);
+  };
+
   const handleChannelChange = (nextChannel) => {
     setState((prev) => {
       const isDefaultService =
@@ -301,7 +676,10 @@ export function SmsBuilder() {
   };
 
   const handleFormatPhone = () => {
-    const formatted = formatVietnamPhoneDisplay(state.phoneNumber);
+    const formatted =
+      state.platform === 'android'
+        ? formatVietnamPhoneLocal(state.phoneNumber)
+        : formatVietnamPhoneDisplay(state.phoneNumber);
     if (formatted) {
       updateField('phoneNumber', formatted);
     }
@@ -373,12 +751,16 @@ export function SmsBuilder() {
   const handleInsertTemplate = (tpl) => {
     const mvd = quickMvd.trim() || '862929961292';
     const text = tpl.text.replace(/\{MVD\}/g, mvd);
+    const firstTs =
+      state.platform === 'android'
+        ? `Hôm nay • ${getCurrentTimeHHMM()}`
+        : `${getCurrentTimeHHMM()}, Hôm nay`;
     const newMsg = {
       id: createMessageId(),
       side: tpl.side,
       text,
-      timestamp: state.messages.length === 0 ? `${getCurrentTimeHHMM()}, Hôm nay` : '',
-      status: tpl.status,
+      timestamp: state.messages.length === 0 ? firstTs : '',
+      status: state.platform === 'android' ? 'none' : tpl.status,
       readTime: '',
     };
     setState((prev) => ({
@@ -422,11 +804,23 @@ export function SmsBuilder() {
   };
 
   const handleResetSample = () => {
+    if (state.platform === 'android') {
+      const style = state.androidStyle === 'indigo' ? 'indigo' : 'teal';
+      const fresh = cloneAndroidPresetState(style);
+      setState(fresh);
+      setSelectedMsgId(fresh.messages[0]?.id || '');
+      setQuickMvd(style === 'teal' ? '857688521597' : '862929961292');
+      flashNotice(
+        'info',
+        `Đã khôi phục nội dung về đúng mẫu ${ANDROID_PRESETS[style].label}.`
+      );
+      return;
+    }
     const fresh = cloneDefaultSmsState();
     setState(fresh);
     setSelectedMsgId(fresh.messages[0]?.id || '');
     setQuickMvd('862929961292');
-    flashNotice('info', 'Đã khôi phục toàn bộ nội dung về đúng mẫu ban đầu.');
+    flashNotice('info', 'Đã khôi phục toàn bộ nội dung về đúng mẫu gốc iPhone.');
   };
 
   const handleDownloadPng = async () => {
@@ -435,10 +829,14 @@ export function SmsBuilder() {
     try {
       const dataUrl = await exportSmsPngDataUrl(state, { scale: 3 });
       const phoneSlug = (state.phoneNumber || 'tin-nhan')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^\dA-Za-z]+/g, '-')
         .replace(/^-+|-+$/g, '')
+        .toLowerCase()
         .slice(0, 24);
-      triggerDownloadDataUrl(dataUrl, `tin-nhan-${phoneSlug || 'mau'}.png`);
+      const osSlug = state.platform === 'android' ? 'android' : 'iphone';
+      triggerDownloadDataUrl(dataUrl, `tin-nhan-${osSlug}-${phoneSlug || 'mau'}.png`);
       flashNotice('success', 'Đã tải ảnh màn hình tin nhắn PNG độ nét cao (3×).');
     } catch (err) {
       flashNotice('error', err?.message || 'Không thể xuất ảnh PNG.');
@@ -489,6 +887,10 @@ export function SmsBuilder() {
   };
 
   const isPhoneDark = state.phoneTheme === 'dark';
+  const isAndroid = state.platform === 'android';
+  const androidPalette = isAndroid
+    ? getAndroidPalette(state.androidStyle, state.phoneTheme)
+    : null;
 
   return (
     <main className="app-shell">
@@ -496,7 +898,7 @@ export function SmsBuilder() {
         <div>
           <h1>Trình tạo Tin nhắn</h1>
           <p className="muted">
-            Chỉnh sửa số điện thoại, nội dung trao đổi 2 phía, thời gian gửi, trạng thái và xuất ảnh màn hình PNG sắc nét.
+            Chọn giao diện iPhone hoặc Android (2 mẫu Xanh ngọc &amp; Xanh tím), soạn hội thoại 2 phía và xuất ảnh PNG sắc nét.
           </p>
         </div>
 
@@ -545,31 +947,115 @@ export function SmsBuilder() {
       <div className="sms-workbench">
         {/* ───────── LEFT COLUMN: EDITOR CONTROLS ───────── */}
         <section className="panel sms-editor-panel" aria-label="Cấu hình và soạn nội dung tin nhắn">
-          {/* 1. Recipient & Status bar */}
+          {/* 1. Platform, Recipient & Status bar */}
           <div className="sms-block">
             <div className="qr-section-head">
-              <h2>Người nhận &amp; Thanh trạng thái</h2>
-              <div className="qr-segmented" role="tablist" aria-label="Loại kênh tin nhắn">
+              <h2>Giao diện &amp; Người nhận</h2>
+              <div className="qr-segmented" role="tablist" aria-label="Chọn giao diện điện thoại">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={state.channel === 'sms'}
-                  className={`qr-seg-btn${state.channel === 'sms' ? ' active' : ''}`}
-                  onClick={() => handleChannelChange('sms')}
+                  aria-selected={!isAndroid}
+                  className={`qr-seg-btn${!isAndroid ? ' active' : ''}`}
+                  onClick={() => handlePlatformChange('ios')}
                 >
-                  SMS (Xanh lá)
+                  iPhone
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={state.channel === 'imessage'}
-                  className={`qr-seg-btn${state.channel === 'imessage' ? ' active' : ''}`}
-                  onClick={() => handleChannelChange('imessage')}
+                  aria-selected={isAndroid}
+                  className={`qr-seg-btn${isAndroid ? ' active' : ''}`}
+                  onClick={() => handlePlatformChange('android')}
                 >
-                  iMessage (Xanh dương)
+                  Android
                 </button>
               </div>
             </div>
+
+            {!isAndroid ? (
+              <div className="sms-submode-bar">
+                <span className="sms-submode-label">Kênh iPhone</span>
+                <div className="qr-segmented" role="tablist" aria-label="Loại kênh tin nhắn iPhone">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={state.channel === 'sms'}
+                    className={`qr-seg-btn${state.channel === 'sms' ? ' active' : ''}`}
+                    onClick={() => handleChannelChange('sms')}
+                  >
+                    SMS (Xanh lá)
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={state.channel === 'imessage'}
+                    className={`qr-seg-btn${state.channel === 'imessage' ? ' active' : ''}`}
+                    onClick={() => handleChannelChange('imessage')}
+                  >
+                    iMessage (Xanh dương)
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="sms-android-mode-box">
+                <div className="sms-submode-bar">
+                  <span className="sms-submode-label">Giao diện Android</span>
+                  <div className="qr-segmented" role="tablist" aria-label="Chọn mẫu giao diện Android">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={state.androidStyle === 'teal'}
+                      className={`qr-seg-btn${state.androidStyle === 'teal' ? ' active' : ''}`}
+                      onClick={() => handleAndroidStyleChange('teal')}
+                    >
+                      <span className="sms-style-swatch sms-style-swatch--teal" aria-hidden="true" />
+                      <span>Mẫu 1 · Xanh ngọc</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={state.androidStyle === 'indigo'}
+                      className={`qr-seg-btn${state.androidStyle === 'indigo' ? ' active' : ''}`}
+                      onClick={() => handleAndroidStyleChange('indigo')}
+                    >
+                      <span className="sms-style-swatch sms-style-swatch--indigo" aria-hidden="true" />
+                      <span>Mẫu 2 · Xanh tím</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sms-preset-strip">
+                  <span className="sms-preset-strip-label">Nạp sẵn nội dung:</span>
+                  <div className="sms-preset-btns">
+                    <button
+                      type="button"
+                      className={`qr-mini-btn${
+                        state.androidStyle === 'teal' && state.phoneNumber === 'Nguyệt Số Nhà 19'
+                          ? ' is-active-preset'
+                          : ''
+                      }`}
+                      onClick={() => handleApplyAndroidPreset('teal')}
+                      title="Nạp đầy đủ mẫu 1 (Nguyệt Số Nhà 19 · giao diện Xanh ngọc)"
+                    >
+                      Mẫu 1
+                    </button>
+                    <button
+                      type="button"
+                      className={`qr-mini-btn${
+                        state.androidStyle === 'indigo' && state.phoneNumber === '0867 461 524'
+                          ? ' is-active-preset'
+                          : ''
+                      }`}
+                      onClick={() => handleApplyAndroidPreset('indigo')}
+                      title="Nạp đầy đủ mẫu 2 (0867 461 524 · giao diện Xanh tím)"
+                    >
+                      Mẫu 2
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="sms-top-grid">
               <div className="qr-field">
@@ -579,18 +1065,22 @@ export function SmsBuilder() {
                     ref={phoneInputRef}
                     id="sms-phone-input"
                     type="text"
-                    className="sms-mono-input"
+                    className={isAndroid ? '' : 'sms-mono-input'}
                     value={state.phoneNumber}
                     onChange={(e) => updateField('phoneNumber', e.target.value)}
-                    placeholder="+84 82 7133858"
+                    placeholder={isAndroid ? 'Nguyệt Số Nhà 19 hoặc 0867 461 524' : '+84 82 7133858'}
                   />
                   <button
                     type="button"
                     className="qr-mini-btn"
                     onClick={handleFormatPhone}
-                    title="Định dạng nhanh về chuẩn +84 XX XXXXXXX"
+                    title={
+                      isAndroid
+                        ? 'Định dạng nhanh về chuẩn 0XXX XXX XXX'
+                        : 'Định dạng nhanh về chuẩn +84 XX XXXXXXX'
+                    }
                   >
-                    Chuẩn +84
+                    {isAndroid ? 'Chuẩn 0xxx' : 'Chuẩn +84'}
                   </button>
                 </div>
               </div>
@@ -732,7 +1222,7 @@ export function SmsBuilder() {
                         className={`qr-ecc-btn${state.avatarMode === 'silhouette' ? ' active' : ''}`}
                         onClick={() => updateField('avatarMode', 'silhouette')}
                       >
-                        Mặc định iOS
+                        {isAndroid ? 'Biểu tượng người' : 'Mặc định iOS'}
                       </button>
                       <button
                         type="button"
@@ -741,7 +1231,7 @@ export function SmsBuilder() {
                         className={`qr-ecc-btn${state.avatarMode === 'initials' ? ' active' : ''}`}
                         onClick={() => updateField('avatarMode', 'initials')}
                       >
-                        Chữ viết tắt
+                        {isAndroid ? 'Chữ cái đầu' : 'Chữ viết tắt'}
                       </button>
                       <button
                         type="button"
@@ -758,12 +1248,12 @@ export function SmsBuilder() {
                     {state.avatarMode === 'initials' && (
                       <input
                         type="text"
-                        maxLength={2}
+                        maxLength={isAndroid ? 1 : 2}
                         className="sms-initials-input"
                         value={state.avatarInitials}
                         onChange={(e) => updateField('avatarInitials', e.target.value)}
                         aria-label="Ký tự viết tắt ảnh đại diện"
-                        placeholder="KH"
+                        placeholder={isAndroid ? 'N' : 'KH'}
                       />
                     )}
 
@@ -781,6 +1271,71 @@ export function SmsBuilder() {
                   </div>
                 </div>
 
+                {isAndroid && (
+                  <>
+                    <div className="sms-avatar-config">
+                      <span className="qr-field-label">Màu nền Avatar</span>
+                      <div className="sms-color-swatches" role="radiogroup" aria-label="Chọn màu nền avatar Android">
+                        {ANDROID_AVATAR_COLORS.map((col) => (
+                          <button
+                            key={col.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={state.androidAvatarColor === col.id}
+                            aria-label={col.label}
+                            title={col.label}
+                            className={`sms-color-dot${
+                              state.androidAvatarColor === col.id ? ' active' : ''
+                            }`}
+                            style={{ backgroundColor: col.id }}
+                            onClick={() => updateField('androidAvatarColor', col.id)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="sms-avatar-config">
+                      <span className="qr-field-label">Nút ghi âm bên phải</span>
+                      <div className="qr-ecc-pills" role="radiogroup" aria-label="Biểu tượng nút bên phải ô nhập Android">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={state.androidActionIcon === 'waveform'}
+                          className={`qr-ecc-btn${
+                            state.androidActionIcon === 'waveform' ? ' active' : ''
+                          }`}
+                          onClick={() => updateField('androidActionIcon', 'waveform')}
+                        >
+                          Sóng âm (Mẫu 1)
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={state.androidActionIcon === 'mic'}
+                          className={`qr-ecc-btn${
+                            state.androidActionIcon === 'mic' ? ' active' : ''
+                          }`}
+                          onClick={() => updateField('androidActionIcon', 'mic')}
+                        >
+                          Micro (Mẫu 2)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="qr-field">
+                      <label htmlFor="sms-net-speed-input">Tốc độ mạng thanh trạng thái (để trống nếu ẩn)</label>
+                      <input
+                        id="sms-net-speed-input"
+                        type="text"
+                        className="sms-mono-input"
+                        value={state.androidNetSpeed}
+                        onChange={(e) => updateField('androidNetSpeed', e.target.value)}
+                        placeholder="VD: 4.27 KB/s"
+                      />
+                    </div>
+                  </>
+                )}
+
                 <div className="sms-checkbox-row">
                   <label className="qr-check-inline">
                     <input
@@ -796,8 +1351,44 @@ export function SmsBuilder() {
                       checked={state.showHomeIndicator}
                       onChange={(e) => updateField('showHomeIndicator', e.target.checked)}
                     />
-                    <span>Hiện thanh ngang đáy iPhone</span>
+                    <span>{isAndroid ? 'Hiện thanh điều hướng đáy Android' : 'Hiện thanh ngang đáy iPhone'}</span>
                   </label>
+                  {isAndroid && (
+                    <>
+                      <label className="qr-check-inline">
+                        <input
+                          type="checkbox"
+                          checked={state.androidShowVoLte}
+                          onChange={(e) => updateField('androidShowVoLte', e.target.checked)}
+                        />
+                        <span>Hiện VoLTE</span>
+                      </label>
+                      <label className="qr-check-inline">
+                        <input
+                          type="checkbox"
+                          checked={state.androidShow144Hz}
+                          onChange={(e) => updateField('androidShow144Hz', e.target.checked)}
+                        />
+                        <span>Hiện 144Hz</span>
+                      </label>
+                      <label className="qr-check-inline">
+                        <input
+                          type="checkbox"
+                          checked={state.androidShowAlarm}
+                          onChange={(e) => updateField('androidShowAlarm', e.target.checked)}
+                        />
+                        <span>Hiện icon báo thức</span>
+                      </label>
+                      <label className="qr-check-inline">
+                        <input
+                          type="checkbox"
+                          checked={state.androidShowMenuDot}
+                          onChange={(e) => updateField('androidShowMenuDot', e.target.checked)}
+                        />
+                        <span>Chấm đỏ menu ⋮</span>
+                      </label>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -1086,13 +1677,15 @@ export function SmsBuilder() {
           </div>
         </section>
 
-        {/* ───────── RIGHT COLUMN: STICKY LIVE IOS SMS PREVIEW ───────── */}
+        {/* ───────── RIGHT COLUMN: STICKY LIVE PHONE PREVIEW ───────── */}
         <section className="panel sms-preview-panel" aria-label="Xem trước màn hình tin nhắn">
           <div className="qr-section-head">
             <h2>Xem trước trực tiếp</h2>
             <div className="sms-preview-tools">
               <span className="qr-summary-pill">
-                {state.channel === 'imessage' ? 'iMessage' : 'SMS'} · 390×844
+                {isAndroid
+                  ? `Android · ${state.androidStyle === 'indigo' ? 'Mẫu 2' : 'Mẫu 1'} · 390×844`
+                  : `iPhone · ${state.channel === 'imessage' ? 'iMessage' : 'SMS'} · 390×844`}
               </span>
               <button
                 type="button"
@@ -1107,169 +1700,334 @@ export function SmsBuilder() {
           </div>
 
           <div className="sms-preview-stage">
-            <div
-              className={`ios-phone-screen${isPhoneDark ? ' is-dark' : ''}${
-                state.channel === 'imessage' ? ' is-imessage' : ' is-sms'
-              }`}
-            >
-              <IosStatusBar
-                statusTime={state.statusTime}
-                signalBars={state.signalBars}
-                networkType={state.networkType}
-                battery={state.battery}
-                batteryMode={state.batteryMode}
-                onSelectStatusBar={focusTimeInput}
-              />
+            {isAndroid ? (
+              <div
+                className={`and-phone-screen and-phone-screen--${state.androidStyle}${
+                  isPhoneDark ? ' is-dark' : ' is-light'
+                }`}
+                style={{
+                  '--and-header-bg': androidPalette.headerBg,
+                  '--and-sheet-bg': androidPalette.sheetBg,
+                  '--and-status-text': androidPalette.statusText,
+                  '--and-header-text': androidPalette.headerText,
+                  '--and-header-icon': androidPalette.headerIcon,
+                  '--and-ts-text': androidPalette.timestampText,
+                  '--and-service-text': androidPalette.serviceText,
+                  '--and-out-bg': androidPalette.outgoingBg,
+                  '--and-out-text': androidPalette.outgoingText,
+                  '--and-in-bg': androidPalette.incomingBg,
+                  '--and-in-text': androidPalette.incomingText,
+                  '--and-in-link': androidPalette.incomingLink,
+                  '--and-danger': androidPalette.danger,
+                  '--and-composer-bg': androidPalette.composerBg,
+                  '--and-composer-placeholder': androidPalette.composerPlaceholder,
+                  '--and-composer-icon': androidPalette.composerIcon,
+                  '--and-action-bg': androidPalette.actionBtnBg,
+                  '--and-action-icon': androidPalette.actionBtnIcon,
+                  '--and-menu-dot': androidPalette.menuDot,
+                  '--and-avatar-fg': androidPalette.avatarFg,
+                }}
+              >
+                <AndroidStatusBar
+                  statusTime={state.statusTime}
+                  signalBars={state.signalBars}
+                  networkType={state.networkType}
+                  battery={state.battery}
+                  batteryMode={state.batteryMode}
+                  androidStyle={state.androidStyle}
+                  show144Hz={state.androidShow144Hz}
+                  showAlarm={state.androidShowAlarm}
+                  netSpeed={state.androidNetSpeed}
+                  showVoLte={state.androidShowVoLte}
+                  onSelectStatusBar={focusTimeInput}
+                />
 
-              <IosHeader
-                phoneNumber={state.phoneNumber}
-                avatarMode={state.avatarMode}
-                avatarInitials={state.avatarInitials}
-                avatarImage={state.avatarImage}
-                onSelectPhone={focusPhoneInput}
-              />
+                <AndroidHeader
+                  phoneNumber={state.phoneNumber}
+                  avatarMode={state.avatarMode}
+                  avatarInitials={state.avatarInitials}
+                  avatarImage={state.avatarImage}
+                  avatarColor={state.androidAvatarColor || androidPalette.defaultAvatarBg}
+                  showMenuDot={state.androidShowMenuDot}
+                  onSelectPhone={focusPhoneInput}
+                />
 
-              <div className="ios-thread">
-                {state.serviceLabel.trim() && (
-                  <div className="ios-service-label">{state.serviceLabel.trim()}</div>
-                )}
+                <div className="and-chat-sheet">
+                  <div className="and-thread">
+                    {state.messages.length === 0 && state.serviceLabel.trim() && (
+                      <div className="and-service-label">{state.serviceLabel.trim()}</div>
+                    )}
 
-                {state.messages.map((msg, index) => {
-                  const tail = isTailMessage(state.messages, index);
-                  const isFailed = msg.side === 'outgoing' && msg.status === 'failed';
-                  const statusCaption = getStatusCaption(msg);
-                  const prev = state.messages[index - 1];
-                  const isGroupedWithPrev =
-                    prev &&
-                    prev.side === msg.side &&
-                    !msg.timestamp.trim() &&
-                    (!prev.status || prev.status === 'none');
+                    {state.messages.map((msg, index) => {
+                      const isFailed = msg.side === 'outgoing' && msg.status === 'failed';
+                      const statusCaption = getStatusCaption(msg);
+                      const prev = state.messages[index - 1];
+                      const next = state.messages[index + 1];
+                      const tsText = msg.timestamp.trim();
+                      const isGroupedWithPrev = Boolean(
+                        prev &&
+                          prev.side === msg.side &&
+                          !tsText &&
+                          (!prev.status || prev.status === 'none')
+                      );
+                      const isGroupedWithNext = Boolean(
+                        next &&
+                          next.side === msg.side &&
+                          !next.timestamp.trim() &&
+                          (!msg.status || msg.status === 'none')
+                      );
 
-                  return (
-                    <React.Fragment key={msg.id}>
-                      {msg.timestamp.trim() && (
-                        <div className={`ios-timestamp${index > 0 ? ' has-top-gap' : ''}`}>
-                          {msg.timestamp.trim()}
-                        </div>
-                      )}
+                      return (
+                        <React.Fragment key={msg.id}>
+                          {tsText && (
+                            <div className={`and-timestamp${index > 0 ? ' has-top-gap' : ''}`}>
+                              {tsText}
+                            </div>
+                          )}
 
-                      <div
-                        className={[
-                          'ios-msg-group',
-                          `ios-msg-group--${msg.side}`,
-                          isGroupedWithPrev && 'is-tight',
-                          msg.id === selectedMsgId && 'is-selected',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onClick={() => focusMessageEditor(msg.id)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            focusMessageEditor(msg.id);
-                          }
-                        }}
-                        title="Nhấn để chỉnh sửa tin nhắn này"
-                      >
-                        <div className="ios-bubble-row">
+                          {index === 0 && state.serviceLabel.trim() && (
+                            <div className="and-service-label">{state.serviceLabel.trim()}</div>
+                          )}
+
                           <div
-                            className={`ios-bubble ios-bubble--${msg.side}${
-                              tail ? ' has-tail' : ''
-                            }${isFailed ? ' is-failed' : ''}`}
+                            className={[
+                              'and-msg-group',
+                              `and-msg-group--${msg.side}`,
+                              isGroupedWithPrev && 'is-tight',
+                              msg.id === selectedMsgId && 'is-selected',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            onClick={() => focusMessageEditor(msg.id)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                focusMessageEditor(msg.id);
+                              }
+                            }}
+                            title="Nhấn để chỉnh sửa tin nhắn này"
                           >
-                            <SmsBubbleText
-                              text={msg.text}
-                              autoUnderline={state.autoUnderlineNumbers}
-                            />
-                            {tail && (
-                              <svg
-                                className={`ios-tail ios-tail--${msg.side}`}
-                                viewBox="0 0 16 18"
-                                width="16"
-                                height="18"
-                                aria-hidden="true"
+                            <div className="and-bubble-row">
+                              <div
+                                className={[
+                                  'and-bubble',
+                                  `and-bubble--${msg.side}`,
+                                  isGroupedWithPrev && 'is-grouped-prev',
+                                  isGroupedWithNext && 'is-grouped-next',
+                                  isFailed && 'is-failed',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
                               >
-                                {msg.side === 'outgoing' ? (
-                                  <path
-                                    d="M0 0h7v9c0 3.8 1.9 6.6 5.4 8.2-4.6-.4-8.4-2.1-10.9-4.5L0 11V0Z"
-                                    fill="currentColor"
-                                  />
-                                ) : (
-                                  <path
-                                    d="M16 0H9v9c0 3.8-1.9 6.6-5.4 8.2 4.6-.4 8.4-2.1 10.9-4.5L16 11V0Z"
-                                    fill="currentColor"
-                                  />
-                                )}
-                              </svg>
+                                <SmsBubbleText
+                                  text={msg.text}
+                                  autoUnderline={state.autoUnderlineNumbers}
+                                />
+                              </div>
+
+                              {isFailed && (
+                                <span className="and-error-mark" aria-label="Chưa gửi được">
+                                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.7" />
+                                    <rect x="11.1" y="6.6" width="1.8" height="7" rx="0.9" fill="currentColor" />
+                                    <circle cx="12" cy="16.4" r="1.15" fill="currentColor" />
+                                  </svg>
+                                </span>
+                              )}
+                            </div>
+
+                            {statusCaption && (
+                              <div
+                                className={`and-status-caption${isFailed ? ' is-failed' : ''}`}
+                              >
+                                {statusCaption}
+                              </div>
+                            )}
+                          </div>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+
+                  <AndroidComposerBar
+                    placeholder={state.composerPlaceholder}
+                    actionIcon={state.androidActionIcon}
+                  />
+
+                  {state.showHomeIndicator && (
+                    <div className="and-home-indicator-wrap" aria-hidden="true">
+                      <span className="and-home-indicator" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`ios-phone-screen${isPhoneDark ? ' is-dark' : ''}${
+                  state.channel === 'imessage' ? ' is-imessage' : ' is-sms'
+                }`}
+              >
+                <IosStatusBar
+                  statusTime={state.statusTime}
+                  signalBars={state.signalBars}
+                  networkType={state.networkType}
+                  battery={state.battery}
+                  batteryMode={state.batteryMode}
+                  onSelectStatusBar={focusTimeInput}
+                />
+
+                <IosHeader
+                  phoneNumber={state.phoneNumber}
+                  avatarMode={state.avatarMode}
+                  avatarInitials={state.avatarInitials}
+                  avatarImage={state.avatarImage}
+                  onSelectPhone={focusPhoneInput}
+                />
+
+                <div className="ios-thread">
+                  {state.serviceLabel.trim() && (
+                    <div className="ios-service-label">{state.serviceLabel.trim()}</div>
+                  )}
+
+                  {state.messages.map((msg, index) => {
+                    const tail = isTailMessage(state.messages, index);
+                    const isFailed = msg.side === 'outgoing' && msg.status === 'failed';
+                    const statusCaption = getStatusCaption(msg);
+                    const prev = state.messages[index - 1];
+                    const isGroupedWithPrev =
+                      prev &&
+                      prev.side === msg.side &&
+                      !msg.timestamp.trim() &&
+                      (!prev.status || prev.status === 'none');
+
+                    return (
+                      <React.Fragment key={msg.id}>
+                        {msg.timestamp.trim() && (
+                          <div className={`ios-timestamp${index > 0 ? ' has-top-gap' : ''}`}>
+                            {msg.timestamp.trim()}
+                          </div>
+                        )}
+
+                        <div
+                          className={[
+                            'ios-msg-group',
+                            `ios-msg-group--${msg.side}`,
+                            isGroupedWithPrev && 'is-tight',
+                            msg.id === selectedMsgId && 'is-selected',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onClick={() => focusMessageEditor(msg.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              focusMessageEditor(msg.id);
+                            }
+                          }}
+                          title="Nhấn để chỉnh sửa tin nhắn này"
+                        >
+                          <div className="ios-bubble-row">
+                            <div
+                              className={`ios-bubble ios-bubble--${msg.side}${
+                                tail ? ' has-tail' : ''
+                              }${isFailed ? ' is-failed' : ''}`}
+                            >
+                              <SmsBubbleText
+                                text={msg.text}
+                                autoUnderline={state.autoUnderlineNumbers}
+                              />
+                              {tail && (
+                                <svg
+                                  className={`ios-tail ios-tail--${msg.side}`}
+                                  viewBox="0 0 16 18"
+                                  width="16"
+                                  height="18"
+                                  aria-hidden="true"
+                                >
+                                  {msg.side === 'outgoing' ? (
+                                    <path
+                                      d="M0 0h7v9c0 3.8 1.9 6.6 5.4 8.2-4.6-.4-8.4-2.1-10.9-4.5L0 11V0Z"
+                                      fill="currentColor"
+                                    />
+                                  ) : (
+                                    <path
+                                      d="M16 0H9v9c0 3.8-1.9 6.6-5.4 8.2 4.6-.4 8.4-2.1 10.9-4.5L16 11V0Z"
+                                      fill="currentColor"
+                                    />
+                                  )}
+                                </svg>
+                              )}
+                            </div>
+
+                            {isFailed && (
+                              <span className="ios-error-mark" aria-label="Chưa gửi được">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.65" />
+                                  <rect x="11.1" y="6.6" width="1.8" height="7" rx="0.9" fill="currentColor" />
+                                  <circle cx="12" cy="16.4" r="1.15" fill="currentColor" />
+                                </svg>
+                              </span>
                             )}
                           </div>
 
-                          {isFailed && (
-                            <span className="ios-error-mark" aria-label="Chưa gửi được">
-                              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-                                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.65" />
-                                <rect x="11.1" y="6.6" width="1.8" height="7" rx="0.9" fill="currentColor" />
-                                <circle cx="12" cy="16.4" r="1.15" fill="currentColor" />
-                              </svg>
-                            </span>
+                          {statusCaption && (
+                            <div
+                              className={`ios-status-caption${
+                                isFailed ? ' is-failed' : ''
+                              }`}
+                            >
+                              {statusCaption}
+                            </div>
                           )}
                         </div>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
 
-                        {statusCaption && (
-                          <div
-                            className={`ios-status-caption${
-                              isFailed ? ' is-failed' : ''
-                            }`}
-                          >
-                            {statusCaption}
-                          </div>
-                        )}
-                      </div>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-
-              <div className="ios-composer-bar" aria-hidden="true">
-                <span className="ios-composer-plus">
-                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none">
-                    <path
-                      d="M12 5v14M5 12h14"
-                      stroke="currentColor"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-                <div className="ios-composer-pill">
-                  <span className="ios-composer-placeholder">
-                    {state.composerPlaceholder || 'Tin nhắn văn bản • SMS'}
+                <div className="ios-composer-bar" aria-hidden="true">
+                  <span className="ios-composer-plus">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none">
+                      <path
+                        d="M12 5v14M5 12h14"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </span>
-                  <svg
-                    className="ios-waveform-svg"
-                    viewBox="0 0 22 18"
-                    width="20"
-                    height="16"
-                    fill="none"
-                  >
-                    <path
-                      d="M3 6.5v5M7 3.5v11M11 1.5v15M15 4v10M19 6.5v5"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <div className="ios-composer-pill">
+                    <span className="ios-composer-placeholder">
+                      {state.composerPlaceholder || 'Tin nhắn văn bản • SMS'}
+                    </span>
+                    <svg
+                      className="ios-waveform-svg"
+                      viewBox="0 0 22 18"
+                      width="20"
+                      height="16"
+                      fill="none"
+                    >
+                      <path
+                        d="M3 6.5v5M7 3.5v11M11 1.5v15M15 4v10M19 6.5v5"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
                 </div>
-              </div>
 
-              {state.showHomeIndicator && (
-                <div className="ios-home-indicator-wrap" aria-hidden="true">
-                  <span className="ios-home-indicator" />
-                </div>
-              )}
-            </div>
+                {state.showHomeIndicator && (
+                  <div className="ios-home-indicator-wrap" aria-hidden="true">
+                    <span className="ios-home-indicator" />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <p className="sms-preview-tip">
