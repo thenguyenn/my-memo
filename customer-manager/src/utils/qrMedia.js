@@ -151,8 +151,17 @@ export function loadQrHistory() {
 }
 
 export function pushQrHistory(entry) {
+  if (!entry?.payload) return loadQrHistory();
   const list = loadQrHistory().filter((item) => item.payload !== entry.payload);
-  const next = [entry, ...list].slice(0, MAX_HISTORY);
+  const sanitized = {
+    type: entry.type || 'text',
+    payload: entry.payload,
+    label: entry.label || '',
+    thumbUrl: entry.thumbUrl || '',
+    bankMeta: entry.bankMeta || null,
+    createdAt: entry.createdAt || new Date().toISOString(),
+  };
+  const next = [sanitized, ...list].slice(0, MAX_HISTORY);
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
   } catch {

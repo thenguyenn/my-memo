@@ -331,6 +331,41 @@ export function TypeTextIcon({ size = 16, className = '' }) {
   );
 }
 
+export function BankIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M3 10h18" />
+      <path d="M5 10v8" />
+      <path d="M9.5 10v8" />
+      <path d="M14.5 10v8" />
+      <path d="M19 10v8" />
+      <path d="M3 18h18" />
+      <path d="M2 21h20" />
+      <path d="m12 3 9 5H3l9-5Z" />
+    </svg>
+  );
+}
+
+export function ScanQrIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <line x1="7" y1="12" x2="17" y2="12" />
+    </svg>
+  );
+}
+
+export function BookmarkIcon({ size = 14, className = '' }) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
 export function ExternalLinkIcon({ size = 14, className = '' }) {
   return (
     <svg {...base(size, className)}>
