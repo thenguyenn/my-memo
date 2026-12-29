@@ -21,14 +21,14 @@
 | Surface Subtle | `--surface-2` | `#f7f8fa` | `#1c222d` |
 | Floating Dock Surface | `--sidebar-bg` | `#181a1f` | `#181d27` |
 | Border / Strong Border | `--line` / `--line-strong` | `#e6e8ec` / `#d3d7df` | `#262e3c` / `#374255` |
-| Primary Text / Secondary / Muted | `--text` / `--text-2` / `--muted` | `#14171f` / `#3d4452` / `#687182` | `#f3f5f8` / `#c4ccd9` / `#8b95a7` |
+| Primary Text / Secondary / Muted | `--text` / `--text-2` / `--muted` | `#14171f` / `#3d4452` / `#5b6475` | `#f3f5f8` / `#c4ccd9` / `#8b95a7` |
 | Primary Brand Accent | `--primary` / `--primary-hover` | `#e04332` / `#c53425` | `#f05a47` / `#ff6e5b` |
 | High-Contrast Active Pill | `--ink-pill` / `--ink-pill-text` | `#181a1f` / `#ffffff` | `#f3f5f8` / `#11141a` |
 | Semantic Status | `--success` / `--warn` / `--danger` / `--info` | `#059669` / `#b45309` / `#dc2626` / `#2563eb` | `#34d399` / `#fbbf24` / `#f87171` / `#60a5fa` |
 
 ## Navigation & Responsive Architecture
-- **Desktop (`>= 1024px`):** Thanh điều hướng trên cùng (`.bento-topbar`) gồm Brand trái, thanh Pill giữa (hỗ trợ kéo-thả đổi vị trí `nav-order-v1`), công tắc Sáng/Tối và thông tin tài khoản bên phải; kết hợp thanh Dock nổi dọc tối màu bên trái (`.bento-dock`) cho thao tác chuyển nhanh module.
-- **Tablet & Mobile (`<= 900px`):** Thanh Pill giữa thu gọn vào Slide-over Drawer (`280px`) mở từ nút Menu và đóng bằng `Esc`.
+- **Desktop (`>= 1024px`):** Thanh taskbar điều hướng bên trái phân theo 4 nhóm nghiệp vụ (`.nav-sidebar`, mặc định ở dạng icon rail gọn `68px` và **sổ mượt ra `252px` khi hover / focus** theo dạng floating layer không làm giật bảng dữ liệu; hỗ trợ nút **Ghim cố định** lưu vào `nav-sidebar-pinned-v2`). Gồm 4 nhóm: *Vận hành đơn* (`Soát hàng`, `Care đơn`, `Chạy 24h`, `Bảng chia tuyến`, `Báo cáo cuối ngày`), *Công việc & Danh bạ* (`Công việc` kèm badge đếm việc chưa xong, `Khách hàng`), *Tiện ích* (`Tạo QR`, `Tin nhắn`), và *Hệ thống* (`Người dùng` cho Chủ trang web). Bộ icon sử dụng hệ **Precision Duotone SVG** (`1.85px` stroke + `0.16` fill) đồng nhất cùng logo **The Nguyen** (monogram `TN` kết hợp vệt chuyển phát nhanh). Kết hợp thanh Topbar tối giản (`56px`, `.app-topbar`) chứa nút ghim sidebar, ngữ cảnh vị trí hiện tại, hộp mở nhanh `Ctrl+K` (`.cmdk-dialog`), công tắc Sáng/Tối và thông tin tài khoản.
+- **Tablet & Mobile (`<= 1023px`):** Ẩn sidebar cố định; mở Slide-over Drawer (`280px`) với cùng 4 nhóm nghiệp vụ từ nút Menu trên Topbar và đóng bằng `Esc`.
 
 ## Motion Grammar
 - **Theme Switch Wave:** Dùng View Transitions API (`::view-transition-new(root)`) với `clip-path: circle()` lan tròn từ đúng tâm nút chuyển Sáng/Tối (`560ms cubic-bezier(0.22, 1, 0.36, 1)`), kèm fallback cross-fade khi trình duyệt không hỗ trợ.

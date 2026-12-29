@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { CombinationPadlockSvg, OtpCombinationLock } from './OtpCombinationLock';
 import {
   ArrowLeftIcon,
+  BrandLogoMark,
   GoogleLogoIcon,
   LockIcon,
   MailIcon,
@@ -266,7 +267,10 @@ export function LoginAuthPanel({
   return (
     <div className={`otp-auth-card${compact ? ' otp-auth-card--compact' : ''}`}>
       <div className="otp-auth-brand">
-        <span className="otp-auth-brand-name">The Nguyen</span>
+        <span className="otp-auth-brand-lockup">
+          <BrandLogoMark size={26} />
+          <span className="otp-auth-brand-name">The Nguyen</span>
+        </span>
         <span className="otp-auth-chip">
           {ownerOnly ? <LockIcon size={12} /> : <ShieldCheckIcon size={12} />}
           <span>{ownerOnly ? 'Chủ trang web' : 'Nội bộ J&T'}</span>

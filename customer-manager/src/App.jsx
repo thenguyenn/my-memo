@@ -13,6 +13,8 @@ import { CareDon } from './pages/CareDon';
 import { Chay24h } from './pages/Chay24h';
 import { QrGenerator } from './pages/QrGenerator';
 import { SmsBuilder } from './pages/SmsBuilder';
+import { TodoList } from './pages/TodoList';
+import { BangChiaTuyen } from './pages/BangChiaTuyen';
 import { UserManagement } from './pages/UserManagement';
 import { LockIcon } from './components/Icons';
 
@@ -78,8 +80,10 @@ export default function App() {
               <Route path="/bao-cao-cuoi-ngay" element={<RequireVerified><BaoCaoCuoiNgay /></RequireVerified>} />
               <Route path="/care-don" element={<RequireVerified><CareDon /></RequireVerified>} />
               <Route path="/chay-24h" element={<RequireVerified><Chay24h /></RequireVerified>} />
+              <Route path="/bang-chia-tuyen" element={<RequireVerified><BangChiaTuyen /></RequireVerified>} />
               <Route path="/tao-qr" element={<RequireVerified><QrGenerator /></RequireVerified>} />
               <Route path="/tin-nhan" element={<RequireVerified><SmsBuilder /></RequireVerified>} />
+              <Route path="/todo-list" element={<RequireVerified><TodoList /></RequireVerified>} />
               <Route path="/nguoi-dung" element={<RequireOwner><UserManagement /></RequireOwner>} />
               <Route path="/soat-don" element={<Navigate to="/soat-hang" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
