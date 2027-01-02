@@ -147,7 +147,7 @@ function buildOtpHtml(code) {
 
 async function sendViaSmtp(to, code) {
   const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
+  const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
   if (!user || !pass) return { sent: false, reason: 'no_smtp' };
 
   const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
@@ -175,6 +175,18 @@ async function sendViaSmtp(to, code) {
   });
 
   return { sent: true, provider: 'smtp' };
+}
+
+function formatSmtpError(err) {
+  const code = err?.code || '';
+  const responseCode = err?.responseCode;
+  const msg = String(err?.message || '');
+  if (code === 'EAUTH' || responseCode === 535 || /535[- ]5\.7\.8|BadCredentials/i.test(msg)) {
+    return new Error(
+      'Không gửi được mã OTP qua Gmail SMTP: SMTP_USER hoặc Mật khẩu ứng dụng (SMTP_PASS) không hợp lệ hoặc đã bị thu hồi (535). Vui lòng tạo App Password mới trong Google Account và cập nhật SMTP_PASS.'
+    );
+  }
+  return new Error(`Không gửi được mã OTP qua Gmail SMTP: ${msg || 'Lỗi kết nối máy chủ thư.'}`);
 }
 
 async function sendViaResend(to, code) {
@@ -222,9 +234,22 @@ export async function issueAndSendOtp(userProfile) {
     exp,
   });
 
-  let deliveryResult = await sendViaSmtp(cleanEmail, otpCode);
+  let deliveryResult = { sent: false };
+  let smtpError = null;
+  try {
+    deliveryResult = await sendViaSmtp(cleanEmail, otpCode);
+  } catch (err) {
+    smtpError = err;
+    console.error('SMTP OTP send failed:', err?.message || err);
+  }
+
   if (!deliveryResult.sent) {
-    deliveryResult = await sendViaResend(cleanEmail, otpCode);
+    const resendResult = await sendViaResend(cleanEmail, otpCode);
+    if (resendResult.sent) {
+      deliveryResult = resendResult;
+    } else if (smtpError) {
+      throw formatSmtpError(smtpError);
+    }
   }
 
   const isDev = process.env.NODE_ENV !== 'production';

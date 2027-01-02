@@ -1,4 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  filterWaybillProducts,
+  parseDeliveryWaybillFile,
+} from '../utils/deliveryWaybillParser';
 import {
   ANDROID_AVATAR_COLORS,
   ANDROID_PRESETS,
@@ -26,15 +30,20 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CheckCircleIcon,
+  CheckIcon,
   CopyIcon,
   DownloadIcon,
+  FileSpreadsheetIcon,
   ImageIcon,
+  MessageSquareIcon,
   MoonIcon,
   PlusIcon,
   RotateCcwIcon,
+  SearchIcon,
   SlidersIcon,
   SunIcon,
   TrashIcon,
+  UploadIcon,
 } from '../components/Icons';
 
 function SmsBubbleText({ text, autoUnderline }) {
@@ -549,14 +558,30 @@ export function SmsBuilder() {
   const [draftText, setDraftText] = useState('');
   const [draftTimestamp, setDraftTimestamp] = useState('');
 
+  // Workspace tab & preview density state
+  const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'waybill'
+  const [compactPreview, setCompactPreview] = useState(false);
+
+  // Delivery waybill Excel lookup state (filter product names by waybill code / keyword)
+  const [waybillData, setWaybillData] = useState(null);
+  const [waybillLoading, setWaybillLoading] = useState(false);
+  const [waybillError, setWaybillError] = useState('');
+  const [waybillQuery, setWaybillQuery] = useState('');
+  const [waybillDragOver, setWaybillDragOver] = useState(false);
+  const [copiedWaybillCode, setCopiedWaybillCode] = useState('');
+  const [activeWaybillCode, setActiveWaybillCode] = useState('');
+  const [appliedWaybillCodes, setAppliedWaybillCodes] = useState(() => new Set());
+
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState(null);
 
   const phoneInputRef = useRef(null);
   const timeInputRef = useRef(null);
   const avatarFileRef = useRef(null);
+  const waybillFileRef = useRef(null);
   const msgTextareaRefs = useRef({});
   const noticeTimerRef = useRef(null);
+  const copiedWaybillTimerRef = useRef(null);
 
   // Persist draft automatically
   useEffect(() => {
@@ -565,7 +590,125 @@ export function SmsBuilder() {
 
   useEffect(() => () => {
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    if (copiedWaybillTimerRef.current) clearTimeout(copiedWaybillTimerRef.current);
   }, []);
+
+  const waybillFilterResult = useMemo(
+    () => filterWaybillProducts(waybillData, waybillQuery),
+    [waybillData, waybillQuery]
+  );
+
+  const visibleWaybillRows = useMemo(
+    () => waybillFilterResult.matched.slice(0, 200),
+    [waybillFilterResult.matched]
+  );
+
+  const handleWaybillFileUpload = async (file) => {
+    if (!file) return;
+    setWaybillLoading(true);
+    setWaybillError('');
+    try {
+      const parsed = await parseDeliveryWaybillFile(file);
+      setWaybillData(parsed);
+      flashNotice(
+        'success',
+        `Đã nạp ${parsed.totalRows.toLocaleString('vi-VN')} vận đơn từ "${parsed.fileName}".`
+      );
+    } catch (err) {
+      setWaybillError(err?.message || 'Không thể đọc file vận đơn phát.');
+    } finally {
+      setWaybillLoading(false);
+    }
+  };
+
+  const handleClearWaybillFile = () => {
+    setWaybillData(null);
+    setWaybillQuery('');
+    setWaybillError('');
+    setCopiedWaybillCode('');
+    setActiveWaybillCode('');
+    setAppliedWaybillCodes(new Set());
+  };
+
+  const handleCopyProductName = async (row) => {
+    const text = row.tenSanPham || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedWaybillCode(row.maVanDon);
+      if (copiedWaybillTimerRef.current) clearTimeout(copiedWaybillTimerRef.current);
+      copiedWaybillTimerRef.current = setTimeout(() => setCopiedWaybillCode(''), 1800);
+    } catch {
+      flashNotice('error', 'Không thể sao chép tên sản phẩm.');
+    }
+  };
+
+  const handleCreateMessageFromWaybill = (row) => {
+    if (!row?.maVanDon) return;
+    const product = String(row.tenSanPham || '').trim();
+    const text = product
+      ? `Mình có đơn hàng ${product} mã là ${row.maVanDon}`
+      : `Mình có đơn hàng mã là ${row.maVanDon}`;
+
+    setQuickMvd(row.maVanDon);
+
+    if (!state.messages.length) {
+      const newId = createMessageId();
+      const firstTs =
+        state.platform === 'android'
+          ? `Hôm nay • ${getCurrentTimeHHMM()}`
+          : `${getCurrentTimeHHMM()}, Hôm nay`;
+      setState((prev) => ({
+        ...prev,
+        messages: [
+          {
+            id: newId,
+            side: 'outgoing',
+            text,
+            timestamp: firstTs,
+            status: 'none',
+            readTime: '',
+          },
+        ],
+      }));
+      setSelectedMsgId(newId);
+    } else {
+      const hasSelected = state.messages.some((m) => m.id === selectedMsgId);
+      const targetId = hasSelected
+        ? selectedMsgId
+        : (state.messages.find((m) => m.side === 'outgoing') || state.messages[0]).id;
+      setState((prev) => ({
+        ...prev,
+        messages: prev.messages.map((m) => (m.id === targetId ? { ...m, text } : m)),
+      }));
+      setSelectedMsgId(targetId);
+    }
+
+    setActiveWaybillCode(row.maVanDon);
+    setAppliedWaybillCodes((prev) => {
+      if (prev.has(row.maVanDon)) return prev;
+      const next = new Set(prev);
+      next.add(row.maVanDon);
+      return next;
+    });
+    flashNotice('success', `Đã điền tin nhắn cho mã ${row.maVanDon}.`);
+  };
+
+  const handleCopyFilteredWaybills = async () => {
+    if (!waybillFilterResult.matched.length) return;
+    const lines = waybillFilterResult.matched.map(
+      (r) => `${r.maVanDon}\t${r.tenSanPham || 'Chưa có tên sản phẩm'}`
+    );
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      flashNotice(
+        'success',
+        `Đã sao chép ${lines.length} dòng (Mã vận đơn & Tên sản phẩm).`
+      );
+    } catch {
+      flashNotice('error', 'Không thể sao chép danh sách sản phẩm.');
+    }
+  };
 
   const flashNotice = useCallback((type, text) => {
     setNotice({ type, text });
@@ -866,12 +1009,15 @@ export function SmsBuilder() {
   };
 
   const focusMessageEditor = (id) => {
+    setActiveTab('chat');
     setSelectedMsgId(id);
-    const el = msgTextareaRefs.current[id];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.focus();
-    }
+    requestAnimationFrame(() => {
+      const el = msgTextareaRefs.current[id];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus();
+      }
+    });
   };
 
   const focusPhoneInput = () => {
@@ -898,7 +1044,7 @@ export function SmsBuilder() {
         <div>
           <h1>Trình tạo Tin nhắn</h1>
           <p className="muted">
-            Chọn giao diện iPhone hoặc Android (2 mẫu Xanh ngọc &amp; Xanh tím), soạn hội thoại 2 phía và xuất ảnh PNG sắc nét.
+            Soạn hội thoại iPhone / Android, tra cứu tên sản phẩm từ file vận đơn phát và xuất ảnh PNG 3×.
           </p>
         </div>
 
@@ -1110,84 +1256,83 @@ export function SmsBuilder() {
               </div>
             </div>
 
-            {/* Compact phone chrome bar */}
-            <div className="sms-chrome-grid">
-              <div className="qr-field">
-                <label htmlFor="sms-battery-num">Pin (%)</label>
-                <input
-                  id="sms-battery-num"
-                  type="number"
-                  min={1}
-                  max={100}
-                  className="sms-mono-input"
-                  value={state.battery}
-                  onChange={(e) =>
-                    updateField('battery', clampInt(e.target.value, 1, 100, 80))
-                  }
-                />
-              </div>
-
-              <div className="qr-field">
-                <label htmlFor="sms-battery-mode">Màu pin</label>
-                <select
-                  id="sms-battery-mode"
-                  value={state.batteryMode}
-                  onChange={(e) => updateField('batteryMode', e.target.value)}
-                >
-                  <option value="low-power">Vàng (Tiết kiệm pin)</option>
-                  <option value="normal">Đen / Trắng</option>
-                  <option value="charging">Xanh (Đang sạc)</option>
-                </select>
-              </div>
-
-              <div className="qr-field">
-                <label htmlFor="sms-signal-select">Cột sóng</label>
-                <select
-                  id="sms-signal-select"
-                  value={state.signalBars}
-                  onChange={(e) => updateField('signalBars', Number(e.target.value))}
-                >
-                  <option value={4}>4 vạch (Đầy)</option>
-                  <option value={3}>3 vạch</option>
-                  <option value={2}>2 vạch</option>
-                  <option value={1}>1 vạch</option>
-                  <option value={0}>Không sóng</option>
-                </select>
-              </div>
-
-              <div className="qr-field">
-                <label htmlFor="sms-net-select">Mạng</label>
-                <select
-                  id="sms-net-select"
-                  value={state.networkType}
-                  onChange={(e) => updateField('networkType', e.target.value)}
-                >
-                  <option value="wifi">Wi-Fi</option>
-                  <option value="5G">5G</option>
-                  <option value="4G">4G</option>
-                  <option value="LTE">LTE</option>
-                </select>
-              </div>
-            </div>
-
             <div className="sms-advanced-toggle-row">
               <button
                 type="button"
-                className="sms-advanced-toggle"
+                className={`sms-advanced-toggle${showAdvanced ? ' is-open' : ''}`}
                 onClick={() => setShowAdvanced((v) => !v)}
                 aria-expanded={showAdvanced}
               >
                 <SlidersIcon size={14} />
-                <span>
-                  {showAdvanced
-                    ? 'Ẩn tùy chỉnh nâng cao'
-                    : 'Tùy chỉnh nâng cao (Avatar, nhãn SMS, gạch chân số…)'}
+                <span>Cài đặt máy &amp; nâng cao</span>
+                <span className="sms-device-summary-chip">
+                  Pin {state.battery}% · {state.signalBars} vạch ·{' '}
+                  {state.networkType === 'wifi' ? 'Wi-Fi' : state.networkType}
                 </span>
               </button>
             </div>
 
             {showAdvanced && (
               <div className="sms-advanced-box">
+                <div className="sms-chrome-grid">
+                  <div className="qr-field">
+                    <label htmlFor="sms-battery-num">Pin (%)</label>
+                    <input
+                      id="sms-battery-num"
+                      type="number"
+                      min={1}
+                      max={100}
+                      className="sms-mono-input"
+                      value={state.battery}
+                      onChange={(e) =>
+                        updateField('battery', clampInt(e.target.value, 1, 100, 80))
+                      }
+                    />
+                  </div>
+
+                  <div className="qr-field">
+                    <label htmlFor="sms-battery-mode">Màu pin</label>
+                    <select
+                      id="sms-battery-mode"
+                      value={state.batteryMode}
+                      onChange={(e) => updateField('batteryMode', e.target.value)}
+                    >
+                      <option value="low-power">Vàng (Tiết kiệm pin)</option>
+                      <option value="normal">Đen / Trắng</option>
+                      <option value="charging">Xanh (Đang sạc)</option>
+                    </select>
+                  </div>
+
+                  <div className="qr-field">
+                    <label htmlFor="sms-signal-select">Cột sóng</label>
+                    <select
+                      id="sms-signal-select"
+                      value={state.signalBars}
+                      onChange={(e) => updateField('signalBars', Number(e.target.value))}
+                    >
+                      <option value={4}>4 vạch (Đầy)</option>
+                      <option value={3}>3 vạch</option>
+                      <option value={2}>2 vạch</option>
+                      <option value={1}>1 vạch</option>
+                      <option value={0}>Không sóng</option>
+                    </select>
+                  </div>
+
+                  <div className="qr-field">
+                    <label htmlFor="sms-net-select">Mạng</label>
+                    <select
+                      id="sms-net-select"
+                      value={state.networkType}
+                      onChange={(e) => updateField('networkType', e.target.value)}
+                    >
+                      <option value="wifi">Wi-Fi</option>
+                      <option value="5G">5G</option>
+                      <option value="4G">4G</option>
+                      <option value="LTE">LTE</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div className="qr-field-grid">
                   <div className="qr-field">
                     <label htmlFor="sms-service-label">Nhãn đầu hội thoại</label>
@@ -1394,8 +1539,322 @@ export function SmsBuilder() {
             )}
           </div>
 
-          <div className="qr-divider" />
+          {/* Workspace Mode Switcher: Conversation Editor vs Delivery Waybill Lookup */}
+          <div className="sms-workspace-tabs" role="tablist" aria-label="Chế độ làm việc trang Tin nhắn">
+            <button
+              type="button"
+              role="tab"
+              id="sms-tab-chat"
+              aria-selected={activeTab === 'chat'}
+              aria-controls="sms-panel-chat"
+              className={`sms-workspace-tab${activeTab === 'chat' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('chat')}
+            >
+              <MessageSquareIcon size={14} />
+              <span>Hội thoại &amp; Mẫu</span>
+              <span className="sms-tab-badge">{state.messages.length}</span>
+            </button>
 
+            <button
+              type="button"
+              role="tab"
+              id="sms-tab-waybill"
+              aria-selected={activeTab === 'waybill'}
+              aria-controls="sms-panel-waybill"
+              className={`sms-workspace-tab${activeTab === 'waybill' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('waybill')}
+            >
+              <FileSpreadsheetIcon size={14} />
+              <span>Vận đơn phát</span>
+              <span className={`sms-tab-badge${waybillData ? ' is-loaded' : ''}`}>
+                {waybillData ? `${waybillData.totalRows.toLocaleString('vi-VN')} đơn` : 'Excel'}
+              </span>
+            </button>
+          </div>
+
+          {activeTab === 'waybill' && (
+          <div
+            className="sms-block"
+            role="tabpanel"
+            id="sms-panel-waybill"
+            aria-labelledby="sms-tab-waybill"
+          >
+            <div className="qr-section-head">
+              <h2>Tra cứu tên sản phẩm từ file vận đơn phát</h2>
+              <div className="sms-wb-head-actions">
+                <input
+                  ref={waybillFileRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleWaybillFileUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  className="qr-mini-btn"
+                  onClick={() => waybillFileRef.current?.click()}
+                  disabled={waybillLoading}
+                >
+                  <UploadIcon size={13} />
+                  <span>{waybillData ? 'Đổi file' : 'Tải file Excel'}</span>
+                </button>
+                {waybillData && (
+                  <button
+                    type="button"
+                    className="qr-inline-clear"
+                    onClick={handleClearWaybillFile}
+                    title="Xóa file vận đơn phát đang tải"
+                  >
+                    <TrashIcon size={13} />
+                    <span>Xóa file</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!waybillData ? (
+              <div
+                className={`sms-wb-dropzone${waybillDragOver ? ' is-dragover' : ''}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => waybillFileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    waybillFileRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setWaybillDragOver(true);
+                }}
+                onDragLeave={() => setWaybillDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setWaybillDragOver(false);
+                  const file = e.dataTransfer?.files?.[0];
+                  if (file) handleWaybillFileUpload(file);
+                }}
+              >
+                <FileSpreadsheetIcon size={20} className="sms-wb-drop-icon" />
+                <div className="sms-wb-drop-copy">
+                  <strong>
+                    {waybillLoading
+                      ? 'Đang đọc file vận đơn phát…'
+                      : 'Tải lên hoặc kéo thả file vận đơn phát (.xlsx, .xls, .csv)'}
+                  </strong>
+                  <span>
+                    Dán danh sách mã vận đơn để lọc tên sản phẩm và bấm Tạo tin nhắn trực tiếp lên khung xem trước.
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="sms-wb-panel">
+                <div className="sms-wb-file-bar">
+                  <span className="sms-wb-file-pill" title={waybillData.fileName}>
+                    <FileSpreadsheetIcon size={14} />
+                    <span className="sms-wb-file-name">{waybillData.fileName}</span>
+                    <span className="sms-wb-file-count">
+                      {waybillData.totalRows.toLocaleString('vi-VN')} đơn
+                    </span>
+                  </span>
+                  {appliedWaybillCodes.size > 0 && (
+                    <span className="sms-wb-stat-pill is-match">
+                      Đã điền {appliedWaybillCodes.size} mã
+                    </span>
+                  )}
+                  {!waybillData.hasProductCol && (
+                    <span className="sms-wb-warn-badge">
+                      Không thấy cột Tên hàng hóa trong file
+                    </span>
+                  )}
+                </div>
+
+                <div className="sms-wb-search-wrap">
+                  <label htmlFor="sms-waybill-filter" className="sms-wb-search-label">
+                    <SearchIcon size={13} />
+                    <span>Dán danh sách mã vận đơn (mỗi dòng 1 mã) hoặc nhập từ khóa sản phẩm</span>
+                  </label>
+                  <textarea
+                    id="sms-waybill-filter"
+                    className="sms-wb-textarea"
+                    rows={3}
+                    value={waybillQuery}
+                    onChange={(e) => setWaybillQuery(e.target.value)}
+                    placeholder={'VD:\n863001480270\n862932390818\nhoặc nhập tên sản phẩm để tìm…'}
+                  />
+                </div>
+
+                <div className="sms-wb-meta-row">
+                  <div className="sms-wb-stats">
+                    {waybillFilterResult.mode === 'codes' ? (
+                      <>
+                        <span className="sms-wb-stat-pill is-match">
+                          Khớp {waybillFilterResult.matched.length} / {waybillFilterResult.requestedCount} mã
+                        </span>
+                        {waybillFilterResult.missingCodes.length > 0 && (
+                          <span className="sms-wb-stat-pill is-miss">
+                            Thiếu {waybillFilterResult.missingCodes.length} mã
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="sms-wb-stat-pill">
+                        Hiển thị {waybillFilterResult.matched.length.toLocaleString('vi-VN')} /{' '}
+                        {waybillData.totalRows.toLocaleString('vi-VN')} đơn
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="sms-wb-meta-actions">
+                    {waybillQuery.trim() && (
+                      <button
+                        type="button"
+                        className="qr-mini-btn"
+                        onClick={() => setWaybillQuery('')}
+                      >
+                        Xóa lọc
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="qr-mini-btn"
+                      onClick={handleCopyFilteredWaybills}
+                      disabled={waybillFilterResult.matched.length === 0}
+                      title="Sao chép danh sách Mã vận đơn và Tên sản phẩm đang lọc"
+                    >
+                      <CopyIcon size={12} />
+                      <span>Copy MVĐ + Tên SP</span>
+                    </button>
+                    {activeWaybillCode && (
+                      <button
+                        type="button"
+                        className="qr-mini-btn"
+                        onClick={() => setActiveTab('chat')}
+                        title="Chuyển sang tab Hội thoại để chỉnh sửa thêm"
+                      >
+                        <span>Sửa hội thoại</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {waybillFilterResult.missingCodes.length > 0 && (
+                  <div className="sms-wb-missing-box">
+                    <strong>Mã chưa có trong file:</strong>{' '}
+                    <span>{waybillFilterResult.missingCodes.join(', ')}</span>
+                  </div>
+                )}
+
+                {visibleWaybillRows.length === 0 ? (
+                  <div className="sms-empty-list">
+                    Không có vận đơn nào khớp với bộ lọc hiện tại.
+                  </div>
+                ) : (
+                  <div className="sms-wb-table-wrap">
+                    <table className="sms-wb-table">
+                      <thead>
+                        <tr>
+                          <th>Mã vận đơn</th>
+                          <th>Tên sản phẩm</th>
+                          <th className="sms-wb-col-act">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleWaybillRows.map((row) => {
+                          const isCopied = copiedWaybillCode === row.maVanDon;
+                          const isActive = activeWaybillCode === row.maVanDon;
+                          const isApplied = appliedWaybillCodes.has(row.maVanDon);
+                          return (
+                            <tr
+                              key={row.maVanDon}
+                              className={isActive ? 'is-active-row' : undefined}
+                            >
+                              <td className="sms-wb-code-cell">
+                                <span className="sms-wb-code-line">
+                                  {isApplied && (
+                                    <span
+                                      className="sms-wb-done-dot"
+                                      title="Đã tạo tin nhắn cho mã này"
+                                      aria-label="Đã xử lý"
+                                    />
+                                  )}
+                                  <span className="sms-wb-code">{row.maVanDon}</span>
+                                </span>
+                                {row.nguoiNhan && (
+                                  <span className="sms-wb-sub">{row.nguoiNhan}</span>
+                                )}
+                              </td>
+                              <td className="sms-wb-product-cell">
+                                {row.tenSanPham ? (
+                                  <span>{row.tenSanPham}</span>
+                                ) : (
+                                  <span className="sms-wb-empty-val">Chưa có tên hàng</span>
+                                )}
+                              </td>
+                              <td className="sms-wb-col-act">
+                                <div className="sms-wb-act-group">
+                                  <button
+                                    type="button"
+                                    className={`sms-wb-copy-btn${isCopied ? ' is-copied' : ''}`}
+                                    onClick={() => handleCopyProductName(row)}
+                                    disabled={!row.tenSanPham}
+                                    title="Sao chép tên sản phẩm"
+                                  >
+                                    {isCopied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
+                                    <span>{isCopied ? 'Đã copy' : 'Copy SP'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`sms-wb-create-btn${isActive ? ' is-current' : ''}`}
+                                    onClick={() => handleCreateMessageFromWaybill(row)}
+                                    title="Điền nhanh: Mình có đơn hàng (tên SP) mã là (MVĐ)"
+                                  >
+                                    {isActive ? (
+                                      <CheckIcon size={12} />
+                                    ) : (
+                                      <MessageSquareIcon size={12} />
+                                    )}
+                                    <span>{isActive ? 'Đang hiện' : 'Tạo tin nhắn'}</span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {waybillFilterResult.matched.length > visibleWaybillRows.length && (
+                      <div className="sms-wb-more-note">
+                        Đang hiển thị {visibleWaybillRows.length} /{' '}
+                        {waybillFilterResult.matched.length.toLocaleString('vi-VN')} dòng đầu tiên.
+                        Dán danh sách mã vận đơn để lọc chính xác.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {waybillError && (
+              <div className="sms-wb-error" role="alert">
+                {waybillError}
+              </div>
+            )}
+          </div>
+          )}
+
+          {activeTab === 'chat' && (
+          <div
+            className="sms-chat-tab-body"
+            role="tabpanel"
+            id="sms-panel-chat"
+            aria-labelledby="sms-tab-chat"
+          >
           {/* 2. Quick templates & MVD helper */}
           <div className="sms-block">
             <div className="qr-section-head">
@@ -1675,6 +2134,8 @@ export function SmsBuilder() {
               </div>
             </form>
           </div>
+          </div>
+          )}
         </section>
 
         {/* ───────── RIGHT COLUMN: STICKY LIVE PHONE PREVIEW ───────── */}
@@ -1684,9 +2145,18 @@ export function SmsBuilder() {
             <div className="sms-preview-tools">
               <span className="qr-summary-pill">
                 {isAndroid
-                  ? `Android · ${state.androidStyle === 'indigo' ? 'Mẫu 2' : 'Mẫu 1'} · 390×844`
-                  : `iPhone · ${state.channel === 'imessage' ? 'iMessage' : 'SMS'} · 390×844`}
+                  ? `Android · ${state.androidStyle === 'indigo' ? 'Mẫu 2' : 'Mẫu 1'}`
+                  : `iPhone · ${state.channel === 'imessage' ? 'iMessage' : 'SMS'}`}
               </span>
+              <button
+                type="button"
+                className="qr-mini-btn"
+                onClick={() => setCompactPreview((v) => !v)}
+                aria-pressed={compactPreview}
+                title={compactPreview ? 'Xem đúng tỷ lệ 100%' : 'Thu gọn vừa màn hình laptop'}
+              >
+                <span>{compactPreview ? '100%' : 'Vừa khung'}</span>
+              </button>
               <button
                 type="button"
                 className="qr-mini-btn"
@@ -1694,12 +2164,12 @@ export function SmsBuilder() {
                 title={isPhoneDark ? 'Đổi màn hình máy sang Sáng' : 'Đổi màn hình máy sang Tối'}
               >
                 {isPhoneDark ? <SunIcon size={13} /> : <MoonIcon size={13} />}
-                <span>{isPhoneDark ? 'Nền sáng' : 'Nền tối'}</span>
+                <span>{isPhoneDark ? 'Sáng' : 'Tối'}</span>
               </button>
             </div>
           </div>
 
-          <div className="sms-preview-stage">
+          <div className={`sms-preview-stage${compactPreview ? ' is-compact' : ''}`}>
             {isAndroid ? (
               <div
                 className={`and-phone-screen and-phone-screen--${state.androidStyle}${
@@ -2030,9 +2500,31 @@ export function SmsBuilder() {
             )}
           </div>
 
-          <p className="sms-preview-tip">
-            Nhấn trực tiếp vào giờ, số điện thoại hoặc bong bóng tin nhắn trên màn hình xem trước để nhảy nhanh đến ô chỉnh sửa.
-          </p>
+          <div className="sms-preview-footer">
+            <p className="sms-preview-tip">
+              Nhấn trực tiếp vào giờ, SĐT hoặc bong bóng tin nhắn để chỉnh sửa nhanh.
+            </p>
+            <div className="sms-preview-export-bar">
+              <button
+                type="button"
+                className="ghost qr-action-btn"
+                onClick={handleCopyPng}
+                disabled={exporting}
+              >
+                <CopyIcon size={14} />
+                <span>Sao chép ảnh</span>
+              </button>
+              <button
+                type="button"
+                className="primary qr-action-btn"
+                onClick={handleDownloadPng}
+                disabled={exporting}
+              >
+                <DownloadIcon size={14} />
+                <span>{exporting ? 'Đang xuất…' : 'Tải PNG 3×'}</span>
+              </button>
+            </div>
+          </div>
         </section>
       </div>
     </main>
