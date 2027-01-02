@@ -5372,6 +5372,12 @@ table.care-sheet-table tbody tr.care-tone-green:hover td  { background: #c6e0bd;
   color: var(--danger);
 }
 
+.sms-wb-stat-pill.is-multi {
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--info) 30%, transparent);
+  color: var(--info);
+}
+
 .sms-wb-missing-box {
   padding: 8px 10px;
   border-radius: 9px;
@@ -5439,10 +5445,29 @@ table.care-sheet-table tbody tr.care-tone-green:hover td  { background: #c6e0bd;
   width: 1%;
 }
 
+.sms-wb-code-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .sms-wb-code-line {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.sms-wb-multi-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--info-soft);
+  border: 1px solid color-mix(in srgb, var(--info) 28%, transparent);
+  color: var(--info);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .sms-wb-done-dot {

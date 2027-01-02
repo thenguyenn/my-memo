@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   filterWaybillProducts,
+  groupWaybillsByCustomer,
   parseDeliveryWaybillFile,
 } from '../utils/deliveryWaybillParser';
 import {
@@ -598,9 +599,19 @@ export function SmsBuilder() {
     [waybillData, waybillQuery]
   );
 
-  const visibleWaybillRows = useMemo(
-    () => waybillFilterResult.matched.slice(0, 200),
+  const groupedWaybillRows = useMemo(
+    () => groupWaybillsByCustomer(waybillFilterResult.matched),
     [waybillFilterResult.matched]
+  );
+
+  const multiCustomerCount = useMemo(
+    () => groupedWaybillRows.filter((g) => g.isMulti).length,
+    [groupedWaybillRows]
+  );
+
+  const visibleWaybillRows = useMemo(
+    () => groupedWaybillRows.slice(0, 200),
+    [groupedWaybillRows]
   );
 
   const handleWaybillFileUpload = async (file) => {
@@ -630,27 +641,34 @@ export function SmsBuilder() {
     setAppliedWaybillCodes(new Set());
   };
 
-  const handleCopyProductName = async (row) => {
-    const text = row.tenSanPham || '';
+  const handleCopyProductName = async (entry) => {
+    const text = entry.isMulti ? entry.codes.join(', ') : entry.tenSanPham || '';
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedWaybillCode(row.maVanDon);
+      setCopiedWaybillCode(entry.key);
       if (copiedWaybillTimerRef.current) clearTimeout(copiedWaybillTimerRef.current);
       copiedWaybillTimerRef.current = setTimeout(() => setCopiedWaybillCode(''), 1800);
     } catch {
-      flashNotice('error', 'Không thể sao chép tên sản phẩm.');
+      flashNotice('error', entry.isMulti ? 'Không thể sao chép mã vận đơn.' : 'Không thể sao chép tên sản phẩm.');
     }
   };
 
-  const handleCreateMessageFromWaybill = (row) => {
-    if (!row?.maVanDon) return;
-    const product = String(row.tenSanPham || '').trim();
-    const text = product
-      ? `Mình có đơn hàng ${product} mã là ${row.maVanDon}`
-      : `Mình có đơn hàng mã là ${row.maVanDon}`;
+  const handleCreateMessageFromWaybill = (entry) => {
+    if (!entry?.codes?.length) return;
+    const isMulti = entry.isMulti;
+    const codesText =
+      entry.codes.length === 2
+        ? `${entry.codes[0]} và ${entry.codes[1]}`
+        : entry.codes.join(', ');
+    const product = String(entry.tenSanPham || '').trim();
+    const text = isMulti
+      ? `Mình có ${entry.codes.length} đơn hàng mã là ${codesText}`
+      : product
+        ? `Mình có đơn hàng ${product} mã là ${entry.codes[0]}`
+        : `Mình có đơn hàng mã là ${entry.codes[0]}`;
 
-    setQuickMvd(row.maVanDon);
+    setQuickMvd(entry.codes[0]);
 
     if (!state.messages.length) {
       const newId = createMessageId();
@@ -684,26 +702,32 @@ export function SmsBuilder() {
       setSelectedMsgId(targetId);
     }
 
-    setActiveWaybillCode(row.maVanDon);
+    setActiveWaybillCode(entry.key);
     setAppliedWaybillCodes((prev) => {
-      if (prev.has(row.maVanDon)) return prev;
       const next = new Set(prev);
-      next.add(row.maVanDon);
+      for (const code of entry.codes) next.add(code);
       return next;
     });
-    flashNotice('success', `Đã điền tin nhắn cho mã ${row.maVanDon}.`);
+    flashNotice(
+      'success',
+      isMulti
+        ? `Đã điền tin nhắn gộp ${entry.codes.length} đơn (${entry.codes.join(', ')}).`
+        : `Đã điền tin nhắn cho mã ${entry.codes[0]}.`
+    );
   };
 
   const handleCopyFilteredWaybills = async () => {
-    if (!waybillFilterResult.matched.length) return;
-    const lines = waybillFilterResult.matched.map(
-      (r) => `${r.maVanDon}\t${r.tenSanPham || 'Chưa có tên sản phẩm'}`
+    if (!groupedWaybillRows.length) return;
+    const lines = groupedWaybillRows.map((entry) =>
+      entry.isMulti
+        ? `${entry.codes.join(', ')}\tKhách có ${entry.codes.length} đơn`
+        : `${entry.codes[0]}\t${entry.tenSanPham || 'Chưa có tên sản phẩm'}`
     );
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       flashNotice(
         'success',
-        `Đã sao chép ${lines.length} dòng (Mã vận đơn & Tên sản phẩm).`
+        `Đã sao chép ${lines.length} dòng từ danh sách đang lọc.`
       );
     } catch {
       flashNotice('error', 'Không thể sao chép danh sách sản phẩm.');
@@ -1708,6 +1732,11 @@ export function SmsBuilder() {
                         {waybillData.totalRows.toLocaleString('vi-VN')} đơn
                       </span>
                     )}
+                    {multiCustomerCount > 0 && (
+                      <span className="sms-wb-stat-pill is-multi">
+                        Gộp {multiCustomerCount} khách từ 2 đơn
+                      </span>
+                    )}
                   </div>
 
                   <div className="sms-wb-meta-actions">
@@ -1765,33 +1794,46 @@ export function SmsBuilder() {
                         </tr>
                       </thead>
                       <tbody>
-                        {visibleWaybillRows.map((row) => {
-                          const isCopied = copiedWaybillCode === row.maVanDon;
-                          const isActive = activeWaybillCode === row.maVanDon;
-                          const isApplied = appliedWaybillCodes.has(row.maVanDon);
+                        {visibleWaybillRows.map((entry) => {
+                          const isCopied = copiedWaybillCode === entry.key;
+                          const isActive = activeWaybillCode === entry.key;
+                          const isApplied = entry.codes.every((c) => appliedWaybillCodes.has(c));
                           return (
                             <tr
-                              key={row.maVanDon}
-                              className={isActive ? 'is-active-row' : undefined}
+                              key={entry.key}
+                              className={[
+                                isActive && 'is-active-row',
+                                entry.isMulti && 'is-multi-row',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
                             >
                               <td className="sms-wb-code-cell">
-                                <span className="sms-wb-code-line">
-                                  {isApplied && (
-                                    <span
-                                      className="sms-wb-done-dot"
-                                      title="Đã tạo tin nhắn cho mã này"
-                                      aria-label="Đã xử lý"
-                                    />
-                                  )}
-                                  <span className="sms-wb-code">{row.maVanDon}</span>
-                                </span>
-                                {row.nguoiNhan && (
-                                  <span className="sms-wb-sub">{row.nguoiNhan}</span>
+                                <div className="sms-wb-code-stack">
+                                  {entry.codes.map((code, codeIdx) => (
+                                    <span key={code} className="sms-wb-code-line">
+                                      {codeIdx === 0 && isApplied && (
+                                        <span
+                                          className="sms-wb-done-dot"
+                                          title="Đã tạo tin nhắn"
+                                          aria-label="Đã xử lý"
+                                        />
+                                      )}
+                                      <span className="sms-wb-code">{code}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                                {entry.nguoiNhan && (
+                                  <span className="sms-wb-sub">{entry.nguoiNhan}</span>
                                 )}
                               </td>
                               <td className="sms-wb-product-cell">
-                                {row.tenSanPham ? (
-                                  <span>{row.tenSanPham}</span>
+                                {entry.isMulti ? (
+                                  <span className="sms-wb-multi-badge">
+                                    Khách có {entry.codes.length} đơn · gộp mã
+                                  </span>
+                                ) : entry.tenSanPham ? (
+                                  <span>{entry.tenSanPham}</span>
                                 ) : (
                                   <span className="sms-wb-empty-val">Chưa có tên hàng</span>
                                 )}
@@ -1801,18 +1843,32 @@ export function SmsBuilder() {
                                   <button
                                     type="button"
                                     className={`sms-wb-copy-btn${isCopied ? ' is-copied' : ''}`}
-                                    onClick={() => handleCopyProductName(row)}
-                                    disabled={!row.tenSanPham}
-                                    title="Sao chép tên sản phẩm"
+                                    onClick={() => handleCopyProductName(entry)}
+                                    disabled={!entry.isMulti && !entry.tenSanPham}
+                                    title={
+                                      entry.isMulti
+                                        ? 'Sao chép tất cả mã vận đơn của khách này'
+                                        : 'Sao chép tên sản phẩm'
+                                    }
                                   >
                                     {isCopied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
-                                    <span>{isCopied ? 'Đã copy' : 'Copy SP'}</span>
+                                    <span>
+                                      {isCopied
+                                        ? 'Đã copy'
+                                        : entry.isMulti
+                                          ? 'Copy mã'
+                                          : 'Copy SP'}
+                                    </span>
                                   </button>
                                   <button
                                     type="button"
                                     className={`sms-wb-create-btn${isActive ? ' is-current' : ''}`}
-                                    onClick={() => handleCreateMessageFromWaybill(row)}
-                                    title="Điền nhanh: Mình có đơn hàng (tên SP) mã là (MVĐ)"
+                                    onClick={() => handleCreateMessageFromWaybill(entry)}
+                                    title={
+                                      entry.isMulti
+                                        ? `Điền nhanh ${entry.codes.length} mã vận đơn (không hiện tên SP)`
+                                        : 'Điền nhanh: Mình có đơn hàng (tên SP) mã là (MVĐ)'
+                                    }
                                   >
                                     {isActive ? (
                                       <CheckIcon size={12} />
@@ -1828,10 +1884,10 @@ export function SmsBuilder() {
                         })}
                       </tbody>
                     </table>
-                    {waybillFilterResult.matched.length > visibleWaybillRows.length && (
+                    {groupedWaybillRows.length > visibleWaybillRows.length && (
                       <div className="sms-wb-more-note">
                         Đang hiển thị {visibleWaybillRows.length} /{' '}
-                        {waybillFilterResult.matched.length.toLocaleString('vi-VN')} dòng đầu tiên.
+                        {groupedWaybillRows.length.toLocaleString('vi-VN')} nhóm khách đầu tiên.
                         Dán danh sách mã vận đơn để lọc chính xác.
                       </div>
                     )}

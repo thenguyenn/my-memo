@@ -41,16 +41,25 @@ const PRODUCT_ALIASES = [
   'tenkienhang',
 ];
 
-const RECIPIENT_ALIASES = ['nguoinhan', 'tennguoinhan', 'khachhang', 'tenkhachhang'];
+const RECIPIENT_ALIASES = ['tennguoinhan', 'nguoinhan', 'tenkhachhang', 'khachhang'];
 const PHONE_ALIASES = [
-  'sdtnguoinhan',
   'sodienthoainguoinhan',
+  'sdtnguoinhan',
   'dienthoainguoinhan',
+  'sdtnhan',
   'sodienthoai',
   'dienthoai',
   'sdt',
   'phone',
   'mobile',
+];
+const ADDRESS_ALIASES = [
+  'diachichitietnoinhanhang',
+  'diachinguoinhan',
+  'diachinoinhan',
+  'diachinhan',
+  'diachichitiet',
+  'diachi',
 ];
 const COD_ALIASES = ['tienthuhocod', 'sotiencod', 'codgoc', 'cod'];
 
@@ -112,8 +121,15 @@ export async function parseDeliveryWaybillFile(file) {
     if (!maVanDon) continue;
 
     const tenSanPham = pickField(obj, PRODUCT_ALIASES);
-    const nguoiNhan = pickField(obj, RECIPIENT_ALIASES, ['nguoigui', 'shipper']);
+    const nguoiNhan = pickField(obj, RECIPIENT_ALIASES, [
+      'sdt',
+      'dienthoai',
+      'diachi',
+      'nguoigui',
+      'shipper',
+    ]);
     const soDienThoai = pickField(obj, PHONE_ALIASES, ['nguoigui', 'shipper', 'buucuc']);
+    const diaChi = pickField(obj, ADDRESS_ALIASES, ['nguoigui', 'buucuc']);
     const cod = pickField(obj, COD_ALIASES);
 
     const existing = map.get(maVanDon);
@@ -121,6 +137,7 @@ export async function parseDeliveryWaybillFile(file) {
       if (!existing.tenSanPham && tenSanPham) existing.tenSanPham = tenSanPham;
       if (!existing.nguoiNhan && nguoiNhan) existing.nguoiNhan = nguoiNhan;
       if (!existing.soDienThoai && soDienThoai) existing.soDienThoai = soDienThoai;
+      if (!existing.diaChi && diaChi) existing.diaChi = diaChi;
       if (!existing.cod && cod) existing.cod = cod;
       existing._search = normSearchText(
         `${existing.maVanDon} ${existing.tenSanPham} ${existing.nguoiNhan} ${existing.soDienThoai}`
@@ -131,6 +148,7 @@ export async function parseDeliveryWaybillFile(file) {
         tenSanPham,
         nguoiNhan,
         soDienThoai,
+        diaChi,
         cod,
         _search: normSearchText(`${maVanDon} ${tenSanPham} ${nguoiNhan} ${soDienThoai}`),
       };
@@ -232,3 +250,151 @@ export function filterWaybillProducts(data, rawQuery) {
     requestedCount: 0,
   };
 }
+
+const GENERIC_RECIPIENT_NAMES = new Set([
+  'khach',
+  'khach hang',
+  'khach le',
+  'nguoi nhan',
+  'khong ro',
+  'unknown',
+  'na',
+  'n a',
+]);
+
+function normalizePhoneKey(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str || /\*/.test(str)) return '';
+  let digits = str.replace(/\D/g, '');
+  if (digits.startsWith('84') && digits.length >= 10) {
+    digits = `0${digits.slice(2)}`;
+  }
+  return digits.length >= 8 ? digits : '';
+}
+
+function normalizeNameKey(raw) {
+  const cleaned = normSearchText(String(raw ?? '').replace(/[\u200B-\u200D\uFEFF]/g, ''))
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || GENERIC_RECIPIENT_NAMES.has(cleaned)) return '';
+  return cleaned;
+}
+
+function normalizeAddrKey(raw) {
+  return normSearchText(String(raw ?? '').replace(/[\u200B-\u200D\uFEFF]/g, ''))
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Gộp các vận đơn cùng khách hàng bằng Union-Find:
+ * - Khớp theo SĐT chuẩn hóa (không bị che), HOẶC
+ * - Khớp theo họ tên Người nhận chuẩn hóa (không phân biệt hoa/thường, dấu, kiểu đặt dấu Thúy/Thuý,
+ *   và không bị tách nhầm khi 2 đơn ghi khác nhẹ phần Địa chỉ).
+ * - Với tên ngắn 1 từ không có khoảng trắng (vd: "Lan"), chỉ gộp khi cùng SĐT hoặc cùng địa chỉ.
+ * - Khách có 1 đơn: giữ nguyên tên sản phẩm.
+ * - Khách có >= 2 đơn: gộp tất cả mã vận đơn vào cùng 1 dòng (isMulti = true, không hiện tên sản phẩm).
+ */
+export function groupWaybillsByCustomer(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  const n = rows.length;
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = (x) => {
+    let cur = x;
+    while (parent[cur] !== cur) {
+      parent[cur] = parent[parent[cur]];
+      cur = parent[cur];
+    }
+    return cur;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) {
+      // Giữ root là chỉ số xuất hiện sớm hơn
+      if (ra < rb) parent[rb] = ra;
+      else parent[ra] = rb;
+    }
+  };
+
+  const firstByPhone = new Map();
+  const firstByFullName = new Map();
+  const firstBySingleNameKey = new Map();
+
+  for (let i = 0; i < n; i++) {
+    const row = rows[i];
+    const phoneKey = normalizePhoneKey(row?.soDienThoai);
+    const nameKey = normalizeNameKey(row?.nguoiNhan);
+
+    if (phoneKey) {
+      if (firstByPhone.has(phoneKey)) {
+        union(firstByPhone.get(phoneKey), i);
+      } else {
+        firstByPhone.set(phoneKey, i);
+      }
+    }
+
+    if (nameKey) {
+      const isMultiWordName = nameKey.includes(' ');
+      if (isMultiWordName) {
+        if (firstByFullName.has(nameKey)) {
+          union(firstByFullName.get(nameKey), i);
+        } else {
+          firstByFullName.set(nameKey, i);
+        }
+      } else {
+        const addrKey = normalizeAddrKey(row?.diaChi);
+        const scopedKey = addrKey ? `${nameKey}|${addrKey}` : nameKey;
+        if (firstBySingleNameKey.has(scopedKey)) {
+          union(firstBySingleNameKey.get(scopedKey), i);
+        } else {
+          firstBySingleNameKey.set(scopedKey, i);
+        }
+      }
+    }
+  }
+
+  const groups = [];
+  const groupByRoot = new Map();
+
+  for (let i = 0; i < n; i++) {
+    const row = rows[i];
+    const root = find(i);
+    let group = groupByRoot.get(root);
+    if (!group) {
+      group = {
+        key: '',
+        codes: [],
+        rows: [],
+        nguoiNhan: row.nguoiNhan || '',
+        soDienThoai: row.soDienThoai || '',
+        diaChi: row.diaChi || '',
+        tenSanPham: row.tenSanPham || '',
+        isMulti: false,
+      };
+      groupByRoot.set(root, group);
+      groups.push(group);
+    }
+
+    if (!group.codes.includes(row.maVanDon)) {
+      group.codes.push(row.maVanDon);
+      group.rows.push(row);
+    }
+    if (!group.nguoiNhan && row.nguoiNhan) group.nguoiNhan = row.nguoiNhan;
+    if (!group.soDienThoai && row.soDienThoai) group.soDienThoai = row.soDienThoai;
+    if (!group.diaChi && row.diaChi) group.diaChi = row.diaChi;
+  }
+
+  for (const g of groups) {
+    g.isMulti = g.codes.length >= 2;
+    g.key = g.codes.join(',');
+    g.maVanDon = g.codes[0] || '';
+    g.tenSanPham = g.isMulti ? '' : g.rows[0]?.tenSanPham || '';
+  }
+
+  return groups;
+}
+
